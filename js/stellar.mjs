@@ -1,7 +1,7 @@
 // Talks to the Faux Jumeaux contract. Works in a browser and in Node.
 import {
   Address, Asset, Contract, Keypair, Networks, Operation, Server, SorobanDataBuilder, StrKey,
-  TransactionBuilder, assembleTransaction, hash, nativeToScVal, scValToNative,
+  TransactionBuilder, assembleTransaction, hash, nativeToScVal, scValToNative, xdr,
 } from './vendor/stellar-sdk.mjs';
 
 export { Address, Asset, Keypair, Operation, StrKey };
@@ -313,12 +313,18 @@ export class Chain {
     return entries[0]?.liveUntilLedgerSeq ?? 0;
   }
 
-  /** Did a past transaction succeed? Undefined if the network has no trace of it. */
-  async succeeded(transaction) {
-    const answer = await within(this.network.patience, fetch(`${this.network.horizon}/transactions/${transaction}`));
+  /**
+   * What a past transaction called, and whether it succeeded. Undefined if the network has no trace of it.
+   * @returns {Promise<{ successful: boolean, contract: string, method: string, args: any[] } | undefined>}
+   */
+  async past(transaction) {
+    const url = `${this.network.horizon}/transactions/${transaction}/operations`;
+    const answer = await within(this.network.patience, fetch(url));
     if (answer.status === 404) return undefined;
     if (!answer.ok) throw new NetworkTrouble(`horizon answers ${answer.status}`);
-    return (await answer.json()).successful;
+    const [operation] = (await answer.json())._embedded.records;
+    const [contract, method, ...args] = (operation.parameters ?? []).map(({ value }) => decode(xdr.ScVal.fromXDR(value, 'base64')));
+    return { successful: operation.transaction_successful, contract, method, args };
   }
 
   /** Balance of an account in a token, in the smallest unit. */

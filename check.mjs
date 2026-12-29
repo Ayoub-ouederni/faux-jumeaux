@@ -8,12 +8,17 @@ import { readFileSync, readdirSync } from 'node:fs';
 
 import { CHEATS } from './js/cheats.mjs';
 import { Bench } from './js/machine.mjs';
-import { Chain, FauxJumeaux, Keypair, LEDGER_SECONDS, TESTNET, nameOf } from './js/stellar.mjs';
+import { Chain, FauxJumeaux, Keypair, LEDGER_SECONDS, TESTNET, hex, nameOf } from './js/stellar.mjs';
 
 const read = (path) => new Uint8Array(readFileSync(new URL(path, import.meta.url)));
 const json = (path) => JSON.parse(new TextDecoder().decode(read(path)));
 const program = (name) => read(`programs/built/${name}.fj`);
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
+
+process.on('uncaughtException', ({ message }) => {
+  console.error(`\n  Stopped here: ${message}\n`);
+  process.exit(1);
+});
 
 let wrong = 0;
 function check(good, what) {
@@ -78,14 +83,41 @@ for (const { original, rewrite, file, expected, input, there: { report, cost } }
 }
 
 console.log('\nTransactions of deployments/evidence.json');
-const evidence = json('deployments/evidence.json');
-const refusals = new Set(['NoSuchCommitment', 'RevealTooEarly', 'AlreadyPaid', 'TooEarlyToRelease', 'PactAlreadyAccepted']);
-const outcomes = await Promise.all(evidence.transactions.map(({ tx }) => chain.succeeded(tx)));
-evidence.transactions.forEach(({ what, shows, tx }, i) => {
-  // A verdict is recorded by a transaction that succeeds; a cheat is stopped by one that fails.
-  check(outcomes[i] === !refusals.has(shows), `${shows}: ${what}\n         ${TESTNET.explorer}/tx/${tx}`);
+const { transactions } = json('deployments/evidence.json');
+/** Refusals that cancel the transaction. Everything else is recorded by a transaction that succeeds. */
+const REFUSALS = new Set(['NoSuchCommitment', 'RevealTooEarly', 'AlreadyPaid', 'TooEarlyToRelease', 'PactAlreadyAccepted']);
+const byHash = new Map(Object.entries(programs).map(([name, hash]) => [hash, program(name)]));
+const past = await Promise.all(transactions.map(async ({ tx }) => {
+  const call = await chain.past(tx);
+  if (call?.successful && call.method === 'duel') {
+    const [original, rewrite, input, maxSteps] = call.args;
+    return { ...call, duel: { original: hex(original), rewrite: hex(rewrite), input, maxSteps } };
+  }
+  if (call?.successful && call.method === 'reveal') {
+    const [id, , , input] = call.args;
+    const { original, rewrite, max_steps: maxSteps } = await contract.pact(me, id);
+    return { ...call, duel: { original, rewrite, input, maxSteps } };
+  }
+  return call;
+}));
+transactions.forEach(({ what, shows, tx }, i) => {
+  const { contract: called, successful, duel } = past[i] ?? {};
+  let good = called === address && successful === !REFUSALS.has(shows);
+  if (duel) {
+    // The input is in the transaction: judge it again on this computer.
+    bench.load(byHash.get(duel.original), byHash.get(duel.rewrite));
+    good &&= bench.duel(duel.input, duel).verdict === shows;
+  }
+  check(good, `${shows}: ${what}${duel ? ' (judged again here)' : ''}\n         ${TESTNET.explorer}/tx/${tx}`);
 });
-check(CHEATS.every(({ title }) => evidence.transactions.some(({ what }) => what.endsWith(title))), `all ${CHEATS.length} cheats are there`);
+check(CHEATS.every(({ title }) => transactions.some(({ what }) => what.endsWith(title))), `all ${CHEATS.length} cheats are there`);
+const readme = new TextDecoder().decode(read('README.md'));
+const cited = [...readme.matchAll(/\/tx\/(\w+)/g)].map(([, tx]) => tx);
+const contracts = new Set(readme.match(/\bC[A-Z2-7]{55}\b/g));
+check(
+  cited.length > 0 && cited.every((cite) => transactions.some(({ tx }) => tx === cite)) && [...contracts].join() === address,
+  `the ${cited.length} transactions and the contract cited in the README are these ones`,
+);
 
 console.log(wrong ? `\n${wrong} thing(s) are not as the README says.\n` : '\nEverything is as the README says.\n');
 process.exitCode = wrong ? 1 : 0;
