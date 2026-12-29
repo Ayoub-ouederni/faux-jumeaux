@@ -3,9 +3,9 @@
 mod common;
 
 use common::{asm::*, echo_but_on_42, echo_with, World, AMOUNT, DEADLINE, DELAY};
-use faux_jumeaux::{Error, Status, REVEAL_GRACE};
-use soroban_sdk::testutils::{Address as _, Ledger as _};
-use soroban_sdk::{Address, BytesN};
+use faux_jumeaux::{Error, Status, DAY, PROGRAM_LIFE, REVEAL_GRACE};
+use soroban_sdk::testutils::{storage::Persistent as _, Address as _, Ledger as _};
+use soroban_sdk::{Address, BytesN, Symbol};
 
 fn echo() -> Vec<u8> {
     echo_with(&[])
@@ -104,6 +104,23 @@ fn bad_terms_are_refused_by_name() {
         assert_eq!(refused!(world.contract.try_propose(&terms)), error);
     }
     assert_eq!(world.balances(), [10 * AMOUNT, 0, 0, 0]);
+}
+
+#[test]
+fn publishing_again_prolongs_the_life_of_a_program() {
+    let world = World::new();
+    let program = world.publish(&echo());
+    let life = || {
+        world.env.as_contract(&world.contract.address, || {
+            let key = (Symbol::new(&world.env, "Program"), program.clone());
+            world.env.storage().persistent().get_ttl(&key)
+        })
+    };
+    assert_eq!(life(), PROGRAM_LIFE);
+    world.wait(2 * DAY);
+    assert_eq!(life(), PROGRAM_LIFE - 2 * DAY);
+    assert_eq!(world.publish(&echo()), program);
+    assert_eq!(life(), PROGRAM_LIFE);
 }
 
 #[test]

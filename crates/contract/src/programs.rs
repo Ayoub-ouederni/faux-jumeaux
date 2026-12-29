@@ -8,7 +8,7 @@ use soroban_sdk::{Bytes, BytesN, Env};
 use crate::arena::{with_arena, Arena};
 use crate::events::ProgramPublished;
 use crate::types::{Answer, Key, Report};
-use crate::{Error, MAX_INPUT, MAX_PROGRAM, STEPS_PER_TRANSACTION};
+use crate::{Error, DAY, MAX_INPUT, MAX_PROGRAM, PROGRAM_LIFE, STEPS_PER_TRANSACTION};
 
 pub fn publish(env: &Env, program: Bytes) -> Result<BytesN<32>, Error> {
     if program.len() as usize > MAX_PROGRAM {
@@ -21,6 +21,9 @@ pub fn publish(env: &Env, program: Bytes) -> Result<BytesN<32>, Error> {
         env.storage().persistent().set(&key, &program);
         ProgramPublished { program: hash.clone(), size: program.len() }.publish(env);
     }
+    let life = PROGRAM_LIFE.min(env.storage().max_ttl());
+    env.storage().persistent().extend_ttl(&key, life - DAY, life);
+    env.storage().instance().extend_ttl(life - DAY, life);
     Ok(hash)
 }
 

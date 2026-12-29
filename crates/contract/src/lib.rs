@@ -33,6 +33,8 @@ pub const BASIS_POINTS: u32 = 10_000;
 /// Ledgers in a day, at 5 seconds each.
 pub const DAY: u32 = 17_280;
 pub const MAX_PACT_LIFE: u32 = 366 * DAY;
+/// How long a program stays on the ledger after it was last published.
+pub const PROGRAM_LIFE: u32 = 90 * DAY;
 /// Ledgers left to reveal a claim that was committed at the very last moment.
 pub const REVEAL_GRACE: u32 = 120;
 /// Ledgers a commitment is kept, after its reveal delay.
@@ -51,7 +53,8 @@ pub struct FauxJumeaux;
 
 #[contractimpl]
 impl FauxJumeaux {
-    /// Stores a program and returns its name: the SHA-256 of the file.
+    /// Stores a program and returns its name: the SHA-256 of the file. Publishing it again prolongs its
+    /// life, and that of the contract.
     pub fn publish(env: Env, program: Bytes) -> Result<BytesN<32>, Error> {
         programs::publish(&env, program)
     }

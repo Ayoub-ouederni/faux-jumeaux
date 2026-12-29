@@ -1,0 +1,20 @@
+{
+  "network": "testnet",
+  "contract": "CCLJAUHM23BZMKVTEJYQ7G753F4D3WNRPHAPMWIARPTJ62CHMQXJ7XK4",
+  "wasm": "9a00814be953cb7b17e81aed6e2e494d6c808463b386acdc287dd966b4e7b4f3",
+  "programs": {
+    "drawing-original": "aa97f664a81f154f2d38ccbcab549c892b6c63c79111d523df0217f1726c4aa0",
+    "drawing-published": "b1448c1ff7f7cafc9f565879b1449ec407265ed92a63f3e576261be2d466a9dc",
+    "drawing-fixed": "e78162fc842416a12e98b287449cb59344da40972be57476df5870271db02a1d",
+    "gif-original": "b89de158af9d1e97d08813fa3b8850d17b6d953924468a0e990ab5ec0c1e9554",
+    "gif-published": "5172cd2624e425d78e1ceae3714b6c5c699f90ee109684ed3fb99718bd133659",
+    "gif-fixed": "a3c2a8b33af791bf5dac125076c34ad24276efaa6d3d9f6dcde116ba01a68ba5",
+    "cheat-original": "e35191e275768ab4a287b2a1816a0d2b668901bb8094831bb04070641ac0fc82",
+    "cheat-honest": "34c32d507453e2e58362d9ead3c6d801c5a03166f2244fc6b24dd7393ee50dd2",
+    "cheat-forever": "0fa040d18133228f218435e10c97ba67984a229ba199a716b940f1507c119954",
+    "cheat-rewrites-itself": "7c6608c692f727532c61289940b2e82be7911cf2c12c3575cd043271162a24ba",
+    "cheat-trespasser": "5f5b7207e2e7c8d207828c49a5b7b56f6edad3baedb9430d813a081564291b13",
+    "cheat-glutton": "37cbfc64615ffa333f46fa25e7f927ce8c86959692a9b00f52ff3b4bddd5be99",
+    "cheat-dodger": "6a342a673ea449a224908fde911ac5111d83e94c713c30da7fc6234b503ae587"
+  }
+}

@@ -57,6 +57,12 @@ function* programs(zig) {
   for (const [what, adapter] of Object.entries(adapters)) {
     yield [`${what}-original`, compile(zig, { sources: [adapter, ...original], include: [GIFLIB] })];
   }
+  for (const [name, flag] of Object.entries({
+    original: '-DORIGINAL', honest: '-DHONEST', forever: '-DFOREVER', 'rewrites-itself': '-DREWRITES_ITSELF',
+    trespasser: '-DTRESPASSER', glutton: '-DGLUTTON', dodger: '-DDODGER',
+  })) {
+    yield [`cheat-${name}`, compile(zig, { sources: [join(HERE, 'cheats/cheat.c')], flags: [flag] })];
+  }
   for (const suite of ['rv32ui', 'rv32um']) {
     for (const file of readdirSync(join(RISCV_TESTS, suite)).filter((f) => f.endsWith('.S')).sort()) {
       const program = compile(zig, {
