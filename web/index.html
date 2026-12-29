@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Faux Jumeaux: spot the difference, get paid</title>
+  <meta name="description" content="A Stellar contract that runs a C library and its Rust rewrite on the same input, and pays whoever makes them disagree.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/Ultra.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="paper">
+  <header class="masthead">
+    <div class="dateline"><span>No. 43</span><span class="date"></span><span>Stellar test network edition</span></div>
+    <div class="twins twins-left"></div>
+    <div class="title">
+      <h1>Faux Jumeaux</h1>
+      <p>The paper that pays you to spot the difference between two programs</p>
+    </div>
+    <div class="twins twins-right"></div>
+    <p class="twins-news" aria-live="polite">These two gentlemen differ in five places.</p>
+  </header>
+
+  <nav aria-label="Pages">
+    <a href="#drawings"><b>1</b> The drawings</a>
+    <a href="#pictures"><b>2</b> The pictures</a>
+    <a href="#cheats"><b>3</b> The cheats</a>
+    <a href="#yours"><b>4</b> Your two programs</a>
+  </nav>
+  <p class="trouble" role="alert" hidden></p>
+
+  <div class="columns">
+    <main>
+      <section class="page" id="page-drawings">
+        <h2>Same order, two draughtsmen</h2>
+        <p class="lead">On the left, giflib, written in C since 1989. On the right, its AI-assisted port to Rust.
+          Both get the same order: draw this shape. <strong>Drag it over the edge</strong> and see what each one does.</p>
+        <div class="toolbar">
+          <div class="choice" role="group" aria-label="Shape">
+            <button type="button" data-mode="R">Block</button>
+            <button type="button" data-mode="T">Word</button>
+            <button type="button" data-mode="B">Word in a box</button>
+          </div>
+          <label class="word-field" hidden>Word <input id="word" value="TWIN" maxlength="8" size="8" spellcheck="false" autocomplete="off"></label>
+          <div class="choice choice-twin" role="group" aria-label="Which rewrite">
+            <button type="button" data-twin="published">Rewrite as published</button>
+            <button type="button" data-twin="fixed">Rewrite as corrected</button>
+          </div>
+        </div>
+        <div class="pair">
+          <figure>
+            <div class="sheet" tabindex="0" role="application" aria-label="Drawing by the original. Move the shape with the arrow keys."><canvas></canvas></div>
+            <figcaption><b>The original</b> giflib 6.1.3, in C <span data-steps="0"></span></figcaption>
+          </figure>
+          <figure>
+            <div class="sheet" tabindex="0" role="application" aria-label="Drawing by the rewrite. Move the shape with the arrow keys."><canvas></canvas><svg class="overlay" aria-hidden="true"></svg></div>
+            <figcaption><b>The twin</b> <span class="twin-name"></span> <span data-steps="1"></span></figcaption>
+          </figure>
+        </div>
+        <div class="under">
+          <p class="tally" aria-live="polite"></p>
+          <button type="button" class="solution" aria-pressed="false" aria-label="Solution, printed upside down. Press to turn it.">
+            <span><b>Solution.</b> A picture is stored row after row. The original stops at the edge. The published
+            port fills <code>raster[start..end]</code> without looking where the row ends, so what sticks out lands
+            at the start of the next one. A contributor reported nine such differences; Google accepted the correction on
+            26 November 2026. On 29 December, the version on crates.io was still the one of August.</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="page" id="page-pictures" hidden>
+        <h2>Same file, two readings</h2>
+        <p class="lead">Now the whole GIF decoder, in both versions. Ordinary pictures give the same answer.
+          To find one that does not, <strong>send out the hunter</strong>: it damages pictures at random and compares.</p>
+        <div class="toolbar">
+          <div class="choice samples" role="group" aria-label="Picture"></div>
+          <label class="file-field">Your own GIF <input type="file" accept="image/gif,.gif"></label>
+          <div class="choice choice-twin" role="group" aria-label="Which rewrite">
+            <button type="button" data-twin="published">Rewrite as published</button>
+            <button type="button" data-twin="fixed">Rewrite as corrected</button>
+          </div>
+        </div>
+        <div class="pair">
+          <figure class="frame">
+            <div class="print"><canvas></canvas><p class="no-picture" hidden>no picture</p></div>
+            <figcaption><b>The original</b> giflib 6.1.3, in C</figcaption>
+            <dl></dl>
+          </figure>
+          <figure class="frame">
+            <div class="print"><canvas></canvas><p class="no-picture" hidden>no picture</p></div>
+            <figcaption><b>The twin</b> <span class="twin-name"></span></figcaption>
+            <dl></dl>
+          </figure>
+        </div>
+        <div class="hunting">
+          <button type="button" class="hunt">Send out the hunter</button>
+          <p class="hunt-news" aria-live="polite">It runs in this page, on the same simulated processor as the contract.</p>
+        </div>
+        <p class="note">Two differences are deliberate in giflib-rs, and the pact leaves them out from the start:
+          pictures with a zero dimension, and background colours that are not in the palette.</p>
+      </section>
+
+      <section class="page" id="page-cheats" hidden>
+        <h2>Wanted: honest cheats</h2>
+        <p class="lead">Money attracts talent. Here is every trick we could think of, against claims, against pacts and
+          from inside the programs. <strong>Each one is tried for real</strong> on the contract, on the test network.</p>
+        <div class="ads"></div>
+      </section>
+
+      <section class="page" id="page-yours" hidden>
+        <h2>Bring your own twins</h2>
+        <p class="lead">Any small program that reads bytes and writes bytes will do. The example below reads durations
+          such as <code>1h30m15s</code>. Its rewrite is wrong somewhere. <strong>Type, or send out the hunter.</strong></p>
+        <div class="toolbar">
+          <label class="input-field">Input <input id="your-input" value="1h30m15s" spellcheck="false" autocomplete="off"></label>
+          <label class="file-field">or a file <input type="file" id="your-input-file"></label>
+          <button type="button" class="hunt">Send out the hunter</button>
+        </div>
+        <p class="hunt-news" aria-live="polite"></p>
+        <div class="pair">
+          <figure class="slot">
+            <figcaption><b>The original</b> <span class="slot-name"></span></figcaption>
+            <p class="slot-output"></p><p class="slot-steps"></p>
+            <p class="slot-hash"></p>
+            <label class="file-field">Put another .fj file here <input type="file" accept=".fj"></label>
+          </figure>
+          <figure class="slot">
+            <figcaption><b>The rewrite</b> <span class="slot-name"></span></figcaption>
+            <p class="slot-output"></p><p class="slot-steps"></p>
+            <p class="slot-hash"></p>
+            <label class="file-field">Put another .fj file here <input type="file" accept=".fj"></label>
+          </figure>
+        </div>
+        <p class="your-verdict" aria-live="polite"></p>
+        <h3>From your sources to a pact</h3>
+        <p>Write one short adapter that turns bytes into a call of your library. Compile it once with the original and
+          once with the rewrite. The C compiler is downloaded by the first command.</p>
+<pre>node fj.mjs build template/adapter.c template/original.c -o original.fj
+node fj.mjs build template/adapter.c template/rewrite.c -o rewrite.fj
+node fj.mjs hunt original.fj rewrite.fj "1h30m15s"
+node fj.mjs open original.fj rewrite.fj --amount 100</pre>
+      </section>
+    </main>
+
+    <aside>
+      <div class="coupon-place">
+        <span class="scissors" aria-hidden="true"><svg viewBox="0 0 32 32"><g fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="8" cy="9" r="4.500"/><circle cx="8" cy="23" r="4.500"/><path d="M11.500 12L29 24M11.500 20L29 8" stroke-linecap="round"/></g></svg></span>
+        <section class="coupon" aria-label="Claim coupon">
+          <h2>Good for 50&nbsp;XLM</h2>
+          <p class="coupon-verdict">Loading the two programs…</p>
+          <p class="coupon-input"></p>
+          <button type="button" class="coupon-button" disabled>Cut out and claim</button>
+          <ol class="coupon-steps"></ol>
+          <div class="coupon-answer" aria-live="polite"></div>
+        </section>
+      </div>
+      <section class="purse">
+        <h2>Your purse</h2>
+        <p><span class="balance">0.00</span> XLM <small>test money, made for you by this page</small></p>
+      </section>
+      <section class="wires">
+        <h2>By wire</h2>
+        <p class="wire-empty">Everything this page does on the network is listed here.</p>
+        <ul class="wire"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <footer>
+    <p>The contract contains a RISC-V processor. It runs both programs itself, on the same input, and no one can change what
+      it finds: <a class="contract-link" target="_blank" rel="noopener">see it on the ledger</a>. A difference is not always a
+      bug, and small programs only: about 1.1 million steps in one transaction, more in several.</p>
+  </footer>
+</div>
+</body>
+</html>
