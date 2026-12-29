@@ -25,6 +25,7 @@ pub struct PactProposed {
 pub struct PactAccepted {
     #[topic]
     pub pact: u64,
+    pub claim_until: u32,
 }
 
 #[contractevent]

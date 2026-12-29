@@ -17,7 +17,7 @@ contract and programs are in the repository.
 ```sh
 npm test                 # the machine, the hunter, the network code. Seconds, no network
 node check.mjs           # compiled files, official RISC-V tests, the contract online, its transactions. Network
-cargo test               # the contract and the machine. Rust 1.101.0
+cargo test               # the contract and the machine. Rust 1.101.0. Uses js/contract.wasm: rebuild it if you changed the contract
 npm ci && npx playwright install chromium webkit
 npm run test:page        # the page like a visitor, on the test network, in 90 seconds. ENGINE=webkit for Safari's
 ```
@@ -36,8 +36,8 @@ npm run test:page        # the page like a visitor, on the test network, in 90 s
 | `web` | The page. Plain modules, no build step | |
 | `fj.mjs`, `cli` | The command line | |
 
-Deploying: `node tools/deploy.mjs` (new copy, needs the Stellar CLI for its key), then `node tools/evidence.mjs`, then the
-identifiers in the README. `node check.mjs` complains until all of them agree.
+Deploying: `node tools/deploy.mjs` (new copy, needs the Stellar CLI for its key), then `node tools/evidence.mjs`, which plays
+the story again and updates the identifiers in the README. `node check.mjs` complains until all of them agree.
 
 ## Things that will surprise you
 

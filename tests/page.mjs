@@ -66,7 +66,7 @@ async function dragShape(tab, x, y) {
   await tab.mouse.up();
 }
 
-describe(`The page, in ${ENGINE}`, { concurrency: 9 }, () => {
+describe(`The page, in ${ENGINE}`, { concurrency: 10 }, () => {
   test('drawings: an honest refusal, a paid difference, a corrected rewrite', async () => {
     const { tab, text, shot, claim, leave } = await visitor('drawings');
     assert.match(await text('.tally'), /^0 squares differ/);
@@ -111,6 +111,14 @@ describe(`The page, in ${ENGINE}`, { concurrency: 9 }, () => {
     await tab.waitForSelector('.coupon-answer .stamp', { timeout: 3 * MINUTES });
     assert.match(await tab.innerText('.coupon-answer'), /Refused: identical[\s\S]*Judged over \d+ transactions/);
     await shot('2-judged');
+    await leave();
+  });
+
+  test('pictures: what both sides left out is refused without a verdict', async () => {
+    const { tab, claim, leave } = await visitor('left-out', 'pictures');
+    await tab.click('[data-file="zero-width.gif"]');
+    await tab.waitForFunction(() => document.querySelector('.coupon-verdict').textContent.startsWith('Both sides agreed'));
+    assert.match(await claim(), /^Refused: no verdict .*The original ran inside one transaction/);
     await leave();
   });
 

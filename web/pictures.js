@@ -9,6 +9,7 @@ const SAMPLES = [
   ['gifgrid.gif', 'Grid', '100 × 100'],
   ['porsche.gif', 'Car', '320 × 200, needs 9 transactions'],
   ['giant.gif', 'Giant', '48 bytes that announce 400 million pixels'],
+  ['zero-width.gif', 'Flat', 'a picture without width, which both sides agreed to leave out'],
 ];
 
 export class PicturesPage {

@@ -113,7 +113,7 @@ export class Coupon {
     const paid = report.difference;
     const price = turns
       ? `Judged over ${turns + 1} transactions.`
-      : `Both programs ran inside one transaction: ${millions(cost.instructions)} network instructions.`;
+      : `${report.rewrite.steps ? 'Both programs' : 'The original'} ran inside one transaction: ${millions(cost.instructions)} network instructions.`;
     $('.coupon-answer', this.#root).replaceChildren(
       el('p', { class: `stamp ${paid ? 'stamp-paid' : 'stamp-refused'}` }, paid ? `Paid ${Number(REWARD) / 1e7} XLM` : stamp === 'Identical' ? 'Refused: identical' : 'Refused: no verdict'),
       el('p', {}, sentence, ' ', paid ? `The other ${Number(PRIZE - REWARD) / 1e7} went back to the client. ` : '', price),

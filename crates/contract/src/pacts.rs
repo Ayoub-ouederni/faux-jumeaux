@@ -5,7 +5,7 @@ use soroban_sdk::{token::TokenClient, Address, Env};
 use crate::events::{Paid, PactAccepted, PactCancelled, PactProposed, PactReleased};
 use crate::types::{Key, Pact, Status, Terms, Trials};
 use crate::{
-    programs, Error, BASIS_POINTS, DAY, MAX_PACT_LIFE, MAX_STEP_LIMIT, MAX_TRIAL_WINDOW,
+    programs, Error, BASIS_POINTS, DAY, MAX_CLAIM_WINDOW, MAX_STEP_LIMIT, MAX_TRIAL_WINDOW,
     MIN_TRIAL_WINDOW, REVEAL_GRACE, TRIAL_LEDGERS_PER_MILLION_STEPS,
 };
 
@@ -49,12 +49,16 @@ fn load_proposed(env: &Env, id: u64) -> Result<Pact, Error> {
 }
 
 /// Last ledger at which a claim committed in time can still be revealed.
-pub fn reveal_until(terms: &Terms) -> u32 {
-    terms.claim_until + terms.reveal_delay + REVEAL_GRACE
+pub fn reveal_until(pact: &Pact) -> u32 {
+    pact.claim_until + pact.terms.reveal_delay + REVEAL_GRACE
+}
+
+/// Ledgers a pact accepted now can last, and a day more to pay for it.
+fn longest_life(terms: &Terms) -> u32 {
+    terms.claim_window + terms.reveal_delay + REVEAL_GRACE + terms.trial_window + DAY
 }
 
 fn check(env: &Env, terms: &Terms) -> Result<(), Error> {
-    let now = env.ledger().sequence();
     // The upper bound keeps the split below free of overflow.
     if terms.amount <= 0 || terms.amount > i128::MAX / BASIS_POINTS as i128 {
         return Err(Error::BadAmount);
@@ -62,8 +66,8 @@ fn check(env: &Env, terms: &Terms) -> Result<(), Error> {
     if terms.hunter_share == 0 || terms.hunter_share > BASIS_POINTS {
         return Err(Error::BadShare);
     }
-    if terms.claim_until <= now || terms.claim_until - now > MAX_PACT_LIFE {
-        return Err(Error::BadDeadline);
+    if terms.claim_window == 0 || terms.claim_window > MAX_CLAIM_WINDOW {
+        return Err(Error::BadClaimWindow);
     }
     if terms.reveal_delay == 0 || terms.reveal_delay > DAY {
         return Err(Error::BadRevealDelay);
@@ -109,8 +113,8 @@ pub fn propose(env: &Env, id: u64, terms: Terms) -> Result<(), Error> {
         amount: terms.amount,
     }
     .publish(env);
-    let life = reveal_until(&terms) + terms.trial_window - env.ledger().sequence() + DAY;
-    save(env, id, &Pact { terms, status: Status::Proposed, trials: Trials::NONE });
+    let life = longest_life(&terms);
+    save(env, id, &Pact { terms, claim_until: 0, status: Status::Proposed, trials: Trials::NONE });
     keep_alive(env, id, life)
 }
 
@@ -118,9 +122,10 @@ pub fn accept(env: &Env, id: u64) -> Result<(), Error> {
     let mut pact = load_proposed(env, id)?;
     pact.terms.author.require_auth();
     pact.status = Status::Open;
+    pact.claim_until = env.ledger().sequence() + pact.terms.claim_window;
     save(env, id, &pact);
-    PactAccepted { pact: id }.publish(env);
-    Ok(())
+    PactAccepted { pact: id, claim_until: pact.claim_until }.publish(env);
+    keep_alive(env, id, longest_life(&pact.terms))
 }
 
 pub fn cancel(env: &Env, id: u64) -> Result<(), Error> {
@@ -147,7 +152,7 @@ pub fn pay_hunter(env: &Env, id: u64, mut pact: Pact, hunter: &Address) {
 pub fn release(env: &Env, id: u64) -> Result<(), Error> {
     let mut pact = load_open(env, id)?;
     let now = env.ledger().sequence();
-    if now <= reveal_until(&pact.terms) || pact.trials.running_until(now) != 0 {
+    if now <= reveal_until(&pact) || pact.trials.running_until(now) != 0 {
         return Err(Error::TooEarlyToRelease);
     }
     pact.status = Status::Released;

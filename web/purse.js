@@ -118,7 +118,7 @@ export class Purse extends EventTarget {
     const agreed = {
       client: client.publicKey(), author: author.publicKey(), token: XLM, amount: PRIZE,
       hunter_share: HUNTER_SHARE, original: nameOf(original), rewrite: nameOf(rewrite), max_steps: MAX_STEPS,
-      claim_until: (await this.chain.ledger()) + DAY, reveal_delay: 1, trial_window: 300, about, ...terms,
+      claim_window: DAY, reveal_delay: 1, trial_window: 300, about, ...terms,
     };
     const proposed = await contract.propose(client, agreed);
     const id = proposed.value;

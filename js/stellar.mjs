@@ -32,7 +32,7 @@ export const ERRORS = {
   3: ['ProgramNotFound', 'Nobody published a program with this hash.'],
   10: ['BadAmount', 'The amount held back must be positive.'],
   11: ['BadShare', 'The share of the hunter must be between 1 and 10,000 basis points.'],
-  12: ['BadDeadline', 'The deadline is in the past, or more than a year away.'],
+  12: ['BadClaimWindow', 'Claims must be open for at least one ledger and at most a year.'],
   13: ['BadRevealDelay', 'The reveal delay must be between 1 ledger and a day.'],
   14: ['BadStepLimit', 'The step limit is zero or too large.'],
   15: ['BadTrialWindow', 'The trial window is too short or too long.'],
@@ -361,7 +361,7 @@ const address = (value) => Address.fromString(value).toScVal();
 /** Same fields as `Terms` in crates/contract/src/types.rs. */
 const TERMS = {
   client: 'address', author: 'address', token: 'address', amount: 'i128', hunter_share: 'u32',
-  original: 'bytes', rewrite: 'bytes', max_steps: 'u32', claim_until: 'u32', reveal_delay: 'u32',
+  original: 'bytes', rewrite: 'bytes', max_steps: 'u32', claim_window: 'u32', reveal_delay: 'u32',
   trial_window: 'u32', about: 'string',
 };
 
@@ -406,8 +406,8 @@ export class FauxJumeaux {
   }
 
   async pact(source, id) {
-    const { terms, status: [status, winner], trials } = (await this.#view(source, 'pact', u64(id))).value;
-    return { ...terms, original: hex(terms.original), rewrite: hex(terms.rewrite), status, winner, trials };
+    const { terms, claim_until, status: [status, winner], trials } = (await this.#view(source, 'pact', u64(id))).value;
+    return { ...terms, original: hex(terms.original), rewrite: hex(terms.rewrite), claim_until, status, winner, trials };
   }
 
   async credit(source, token, owner) {
@@ -505,7 +505,11 @@ export class FauxJumeaux {
     const announce = async () => {
       const salt = randomBytes();
       onProgress({ stage: 'committing' });
-      const committed = await this.commit(keypair, id, this.commitment(id, hunter, salt, input));
+      const committed = await this.commit(keypair, id, this.commitment(id, hunter, salt, input)).catch(async (error) => {
+        if (error.reason !== 'AlreadyCommitted') throw error;
+        // Somebody saw it go by and recorded it first. That changes nothing: it still only works for this hunter.
+        return { ledger: await this.chain.ledger() };
+      });
       onProgress({ stage: 'committed', ...committed });
       await this.chain.waitForLedger(committed.ledger + wanted, (now) =>
         onProgress({ stage: 'waiting', left: Math.max(0, committed.ledger + wanted - now) }));

@@ -35,11 +35,11 @@ export async function open([original, rewrite], options) {
   need(StrKey.isValidContract(token), `--token ${token}: this is not the address of a token contract.`);
   const terms = {
     token, about, max_steps: MAX_STEPS, reveal_delay: 1, trial_window: 300,
+    claim_window: Math.round(readNumber(days, 'days', 0.01, 90) * DAY),
     amount: BigInt(Math.round(readNumber(amount, 'amount', 1e-7, 1e9) * Number(ONE))),
     hunter_share: Math.round(readNumber(share, 'share', 0.01, 100) * 100),
     original: nameOf(programs[original]), rewrite: nameOf(programs[rewrite]),
   };
-  const lasting = Math.round(readNumber(days, 'days', 0.01, 90) * DAY);
   if (options.author) need(StrKey.isValidEd25519PublicKey(options.author), `--author ${options.author}: this is not an address.`);
 
   const contract = contractFor(options);
@@ -50,9 +50,7 @@ export async function open([original, rewrite], options) {
     if (!(await contract.hasProgram(client.publicKey(), nameOf(file)))) missing.push([name, file]);
   }
   await publishAll(contract, client, Object.fromEntries(missing), ({ what, ...result }) => tell(what, result));
-  const proposed = await contract.propose(client, {
-    ...terms, client: client.publicKey(), author, claim_until: (await chain.ledger()) + lasting,
-  });
+  const proposed = await contract.propose(client, { ...terms, client: client.publicKey(), author });
   const id = proposed.value;
   tell(`pact ${id} proposed, ${units(terms.amount)} locked`, proposed);
 
@@ -134,7 +132,7 @@ export async function show([pact], options) {
     author     ${terms.author}
     original   ${terms.original}
     rewrite    ${terms.rewrite}
-    claims     ${left > 0 ? `until ledger ${terms.claim_until}, in about ${((left * LEDGER_SECONDS) / 3600).toFixed(1)} hours` : 'closed'}
+    claims     ${!terms.claim_until ? 'once the author has accepted' : left > 0 ? `until ledger ${terms.claim_until}, in about ${((left * LEDGER_SECONDS) / 3600).toFixed(1)} hours` : 'closed'}
     trials     ${trials.opened} opened, ${trials.running} running
 `);
 }

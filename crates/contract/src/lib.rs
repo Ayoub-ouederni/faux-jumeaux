@@ -32,7 +32,7 @@ pub const MAX_STEP_LIMIT: u32 = 200_000_000;
 pub const BASIS_POINTS: u32 = 10_000;
 /// Ledgers in a day, at 5 seconds each.
 pub const DAY: u32 = 17_280;
-pub const MAX_PACT_LIFE: u32 = 366 * DAY;
+pub const MAX_CLAIM_WINDOW: u32 = 366 * DAY;
 /// How long a program stays on the ledger after it was last published.
 pub const PROGRAM_LIFE: u32 = 90 * DAY;
 /// Ledgers left to reveal a claim that was committed at the very last moment.
@@ -79,7 +79,7 @@ impl FauxJumeaux {
         pacts::propose(&env, pact, terms)
     }
 
-    /// The author of the rewrite agrees with the terms and both programs. Claims can start.
+    /// The author of the rewrite agrees with the terms and both programs. The time for claims starts.
     pub fn accept(env: Env, pact: u64) -> Result<(), Error> {
         pacts::accept(&env, pact)
     }

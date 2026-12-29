@@ -24,7 +24,8 @@ becomes the prize, and nobody has to be trusted to decide who gets it:
 2. The **author** of the rewrite looks at both and accepts.
 3. **Anyone** may show an input that separates them. The contract runs both, and pays the finder a share agreed in
    advance; the rest goes back to the client.
-4. If nobody does before the deadline, the author gets everything.
+4. If nobody does in the time agreed, the author gets everything. The clock starts when the author accepts, so a slow
+   author cannot shorten the hunt.
 
 ## How to run
 
@@ -39,7 +40,7 @@ This opens <http://localhost:4105>. The page makes its own accounts and fills th
 1. **The drawings.** giflib on the left, its Rust port on the right. Claim now: `Refused: identical`. Drag the shape
    over the right-hand edge, claim again: paid 50 XLM. Choose *Rewrite as corrected* and claim once more: refused.
 2. **The pictures.** The whole GIF decoder. *Send out the hunter* finds a file that separates the two versions.
-   *Car* is too large for one transaction, and is judged over eight.
+   *Car* is too large for one transaction, and is judged over eight or so.
 3. **The cheats.** Twelve of them, tried on the real contract. Each is refused under its own name.
 4. **Your two programs.** Drop in two of your own, compiled with [the template](template/README.md).
 
@@ -66,22 +67,22 @@ the pact on GIF files leaves out the ones it could meet.
 
 ## On the test network
 
-Contract [`CDYNTLVKBPCBTKRHQPOKEU5AZG5KQXI5MTVXOCJPJSMZCA6JBZIJ4T4R`](https://stellar.expert/explorer/testnet/contract/CDYNTLVKBPCBTKRHQPOKEU5AZG5KQXI5MTVXOCJPJSMZCA6JBZIJ4T4R),
+Contract [`CAJ7DGTLIMNJ66RFEDVSJYDTW6PPKSSTGFPVPXK64PLN445SPHCESOGI`](https://stellar.expert/explorer/testnet/contract/CAJ7DGTLIMNJ66RFEDVSJYDTW6PPKSSTGFPVPXK64PLN445SPHCESOGI),
 running exactly [`js/contract.wasm`](js/contract.wasm). It has no owner and cannot be upgraded.
 
 | What happened | The contract said |
 |---|---|
-| A rectangle inside the picture | [`Same`](https://stellar.expert/explorer/testnet/tx/f14b933f6356d06b38a29dca094061862b69cd72683b0af5024e5face0ee3d17) |
-| A rectangle that sticks out: 50 XLM to the finder, 50 back to the client | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/8bd290621a85e2a731261950352b4a5639212fa091844875aee55b3cbebed715) |
-| The same one, against the corrected port | [`Same`](https://stellar.expert/explorer/testnet/tx/219510c76967ae8d6fee1efe7f0bc984e3a70e8055e3d12ce11b15ffe295dd1a) |
-| A GIF of 100 × 100 pixels, decoded twice in one transaction (290 million of the 400 million instructions allowed) | [`Same`](https://stellar.expert/explorer/testnet/tx/1608ad6dd28959f70f78599ff29cb37770820ca933d82e1209bcc9435a3d96a4) |
-| A GIF of 320 × 200 pixels, judged over 8 transactions; this is the last | [`Same`](https://stellar.expert/explorer/testnet/tx/a3a852fb20f5c36f2f4c9b838f7561d50cd758a93ccfbc1ad88854990521bf58) |
-| A finder who cannot receive USDC yet wins 5: the contract keeps them in their name | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/5d35c3b8ecd39b4851659cba1a054cb554ae97e51edf6b19f64fe787e15a544f), then [collected](https://stellar.expert/explorer/testnet/tx/397d13fbb030e9d1496125db38c5b3ab02820c105d1fac38e0e70e22cdb6ff46) |
-| A rewrite that never answers | [`RewriteTooSlow`](https://stellar.expert/explorer/testnet/tx/849ed123cf59bd270cf68355ca19fedc7f21384a86ba78b9c7f16e61507b2aac) |
-| A rewrite that replaces its own code | [`RewriteCrashed`](https://stellar.expert/explorer/testnet/tx/e7971042b279efbae1477ee6a53004f329d0f8e05a12621a0279535b3fa7a629) |
-| A file of 48 bytes that announces 400 million pixels, to fake a difference | [`OriginalOutOfMemory`](https://stellar.expert/explorer/testnet/tx/62e106400950343506f2aba1273bcb9a1397b3680abf1f9fec9f5b62c3d5d5a5) |
-| A claim copied from somebody else | [`NoSuchCommitment`](https://stellar.expert/explorer/testnet/tx/6519baeef2e553c286dff83fba03efbff5c780f3a1d9d133947bd70a968c9276) |
-| The same difference, claimed twice | [`AlreadyPaid`](https://stellar.expert/explorer/testnet/tx/4d1580b62785eb3d0a0843740f9d70cec0cef056d29625b2b295e59e3f31c7fe) |
+| A rectangle inside the picture | [`Same`](https://stellar.expert/explorer/testnet/tx/033835be8926cc5415939ea7a0e27f2492a13ae6d74fbe91e451b6c340e4dcbc) |
+| A rectangle that sticks out: 50 XLM to the finder, 50 back to the client | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/83e3e41e9f90e2267cfdd652548def215373be44cb50660c9c8bb42166eb55b4) |
+| The same one, against the corrected port | [`Same`](https://stellar.expert/explorer/testnet/tx/8acf36e0e5b36494ee34b524c69656c2296ef239fa1dc20b3dc228aa4de212cb) |
+| A GIF of 100 × 100 pixels, decoded twice in one transaction (290 million of the 400 million instructions allowed) | [`Same`](https://stellar.expert/explorer/testnet/tx/89e0944f3dfdf002d39e130698cb27f7500118f352af0d0cde020a96ade4b626) |
+| A GIF of 320 × 200 pixels, judged over several transactions; this is the last | [`Same`](https://stellar.expert/explorer/testnet/tx/ff9ea172a69084de700c13bc75dfab482545b4d30d219ed23098cfafbe970d84) |
+| A finder who cannot receive USDC yet wins 5: the contract keeps them in their name | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/e0009af5809dd4e057d6a62cdcf35641feffe649572ccc36f5cb5b11e82e6984), then [collected](https://stellar.expert/explorer/testnet/tx/02917c3419f66675617fa84efe2ca2ef82a54bd637f33e899683ad234618a8ec) |
+| A rewrite that never answers | [`RewriteTooSlow`](https://stellar.expert/explorer/testnet/tx/3acd56962e302d2b15372357f62cb669c986aaf44637c82071b2221d783e35e5) |
+| A rewrite that replaces its own code | [`RewriteCrashed`](https://stellar.expert/explorer/testnet/tx/379d1347936ff6377427e3797d5f944b19aa0f2cf1287ae9010c6a882ada2b60) |
+| A file of 48 bytes that announces 400 million pixels, to fake a difference | [`OriginalOutOfMemory`](https://stellar.expert/explorer/testnet/tx/193d7c57a750e1b14660204265b796410793a0c5767fc3ee0d4389e92c5bdf83) |
+| A claim copied from somebody else | [`NoSuchCommitment`](https://stellar.expert/explorer/testnet/tx/5584f69eadeeb989565cd45888d33aa42d39d5363c6b3a15866421dc63934335) |
+| The same difference, claimed twice | [`AlreadyPaid`](https://stellar.expert/explorer/testnet/tx/62a2f616f575f3cb8b654c1710b9b03a910276d7f95d513029b837618d5749d9) |
 
 All of them are in [`deployments/evidence.json`](deployments/evidence.json). `node check.mjs` reads them back from the
 network. Judging the rectangle cost 0.002 XLM in fees, the 100 × 100 GIF 0.01 XLM.
@@ -92,7 +93,8 @@ network. Judging the rectangle cost 0.002 XLM in fees, the 100 × 100 GIF 0.01 X
 |---|---|---|
 | `node check.mjs` | The 66 compiled programs match their hashes; the processor passes the official RISC-V tests; the contract online is the one in this folder and rules as this computer does; every transaction above says what we say | Node, 15 seconds |
 | `npm test` | The machine, the hunter and the network code | Node |
-| `cargo test` | 47 tests of the contract: every verdict, every refusal, money in equals money out, random programs against a second processor | Rust 1.101.0 |
+| `cargo test` | 48 tests of the contract and the processor: every verdict, every refusal, money in equals money out, random programs against a second processor | Rust 1.101.0 |
+| `node tools/build.mjs` | The contract and the page's processor are rebuilt from source, byte for byte | Rust, Stellar CLI 30.1.0 |
 | `node tests/native.mjs 1000` | giflib on the simulated processor answers like giflib compiled for your computer, on 1,000 damaged files | Node, downloads Zig |
 | `node programs/build.mjs` | Every program is rebuilt from source, byte for byte | Rust, downloads Zig |
 | `npm ci && npx playwright install && npm run test:page` | A visitor's whole path in a real browser, on the test network. `ENGINE=webkit` for Safari's | Node |
@@ -160,8 +162,10 @@ int main(void) {
   writing the adapter, before the author accepts.
 - **It is a RISC-V build that is judged.** `long` has 4 bytes and `char` is unsigned. A bug that only exists on another
   processor will not show.
-- **A rewrite can dodge.** One that wastes memory on purpose gets "no verdict" instead of a loss. The ruling is on the
-  ledger for the client to see, and the client can refuse such a program before signing.
+- **Long runs must be frugal.** An input judged over several transactions can touch about 380 KB of memory in all, because
+  a transaction reads at most 400 entries. Under 1.1 million steps, all 2 MB can be used.
+- **A rewrite can dodge.** One that wastes memory on purpose gets "no verdict", or cannot be judged at all, instead of
+  losing. The parties see the programs before they sign, and this is the thing to look for.
 - **An author can hunt their own work**, and recover the finder's share. The client still gets the rest back, and the
   input that proves the difference.
 - **No difference found is not a proof** that there is none. It says that nobody took the money.

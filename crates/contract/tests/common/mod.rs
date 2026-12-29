@@ -11,7 +11,11 @@ use soroban_sdk::{Address, Bytes, BytesN, Env, String};
 
 pub const AMOUNT: i128 = 1_000_0000000;
 pub const HUNTER_SHARE: u32 = 6_000;
-pub const DEADLINE: u32 = 1_000;
+/// Ledger at which the tests start.
+pub const START: u32 = 100;
+pub const CLAIM_WINDOW: u32 = 900;
+/// Last ledger for claims in a pact accepted at once.
+pub const DEADLINE: u32 = START + CLAIM_WINDOW;
 pub const DELAY: u32 = 2;
 pub const MAX_STEPS: u32 = 50_000_000;
 pub const WINDOW: u32 = 1_000;
@@ -32,20 +36,18 @@ impl World {
         Self::with(|env| env.register(FauxJumeaux, ()))
     }
 
-    /// The same, with the compiled contract: slower, but the costs are real.
+    /// The same, with the compiled contract of this repository, which is also the one on the network:
+    /// slower, but the costs are real. `node tools/build.mjs` checks that it matches the sources.
     pub fn compiled() -> Self {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../target/wasm32v1-none/release/faux_jumeaux.wasm"
-        );
-        let wasm = std::fs::read(path).expect("run `stellar contract build` first");
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../js/contract.wasm");
+        let wasm = std::fs::read(path).expect("js/contract.wasm is part of the repository");
         Self::with(|env| env.register(wasm.as_slice(), ()))
     }
 
     fn with(register: impl FnOnce(&Env) -> Address) -> Self {
         let env = Env::default();
         env.mock_all_auths();
-        env.ledger().set_sequence_number(100);
+        env.ledger().set_sequence_number(START);
         let contract = FauxJumeauxClient::new(&env, &register(&env));
         let asset = env.register_stellar_asset_contract_v2(Address::generate(&env)).address();
         let client = Address::generate(&env);
@@ -75,7 +77,7 @@ impl World {
             original: self.publish(original),
             rewrite: self.publish(rewrite),
             max_steps: MAX_STEPS,
-            claim_until: DEADLINE,
+            claim_window: CLAIM_WINDOW,
             reveal_delay: DELAY,
             trial_window: WINDOW,
             about: String::from_str(&self.env, "test"),

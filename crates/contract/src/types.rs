@@ -19,8 +19,9 @@ pub struct Terms {
     pub rewrite: BytesN<32>,
     /// Steps the original may use. An input that needs more is left out.
     pub max_steps: u32,
-    /// Last ledger at which a claim can be committed.
-    pub claim_until: u32,
+    /// Ledgers during which claims can be committed. Counted from the moment the author accepts, so
+    /// that a slow author cannot shorten the hunt.
+    pub claim_window: u32,
     /// Ledgers between committing a claim and revealing it.
     pub reveal_delay: u32,
     /// Ledgers a trial may last. Also the longest time a winner can have to wait for earlier trials.
@@ -50,6 +51,8 @@ pub enum Status {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Pact {
     pub terms: Terms,
+    /// Last ledger at which a claim can be committed. 0 until the author accepts.
+    pub claim_until: u32,
     pub status: Status,
     pub trials: Trials,
 }

@@ -18,8 +18,8 @@ pub enum Error {
     BadAmount = 10,
     /// The hunter's share must be between 1 and 10,000 basis points.
     BadShare = 11,
-    /// The deadline is in the past, or more than a year away.
-    BadDeadline = 12,
+    /// Claims must be open for at least one ledger and at most a year.
+    BadClaimWindow = 12,
     /// The reveal delay must be between 1 ledger and a day.
     BadRevealDelay = 13,
     /// The step limit is zero or too large.

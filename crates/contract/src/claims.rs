@@ -21,7 +21,7 @@ fn commitment(env: &Env, pact: u64, hunter: &Address, salt: &BytesN<32>, input: 
 
 pub fn commit(env: &Env, id: u64, commitment: BytesN<32>) -> Result<(), Error> {
     let pact = pacts::load_open(env, id)?;
-    if env.ledger().sequence() > pact.terms.claim_until {
+    if env.ledger().sequence() > pact.claim_until {
         return Err(Error::ClaimsClosed);
     }
     let key = Key::Commitment(id, commitment.clone());
@@ -55,7 +55,7 @@ pub fn use_commitment(
     if now < committed_at + pact.terms.reveal_delay {
         return Err(Error::RevealTooEarly);
     }
-    if now > pacts::reveal_until(&pact.terms) {
+    if now > pacts::reveal_until(pact) {
         return Err(Error::RevealTooLate);
     }
     storage.remove(&key);

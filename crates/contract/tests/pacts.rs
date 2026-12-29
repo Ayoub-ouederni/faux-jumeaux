@@ -2,7 +2,7 @@
 
 mod common;
 
-use common::{asm::*, echo_but_on_42, echo_with, World, AMOUNT, DEADLINE, DELAY};
+use common::{asm::*, echo_but_on_42, echo_with, World, AMOUNT, CLAIM_WINDOW, DEADLINE, DELAY};
 use faux_jumeaux::{Error, Status, DAY, PROGRAM_LIFE, REVEAL_GRACE};
 use soroban_sdk::testutils::{storage::Persistent as _, Address as _, Ledger as _};
 use soroban_sdk::{Address, BytesN, Symbol};
@@ -55,6 +55,23 @@ fn the_client_can_cancel_until_the_author_accepts() {
 }
 
 #[test]
+fn a_slow_author_cannot_shorten_the_hunt() {
+    let world = World::new();
+    let pact = world.propose(&world.terms(&echo(), &wrong_on_42()));
+    assert_eq!(world.contract.pact(&pact).claim_until, 0);
+    // The author knows about the mistake, and waits until the client has forgotten the pact.
+    world.wait(10 * CLAIM_WINDOW);
+    world.contract.accept(&pact);
+    let now = world.env.ledger().sequence();
+    assert_eq!(world.contract.pact(&pact).claim_until, now + CLAIM_WINDOW);
+    assert_eq!(refused!(world.contract.try_release(&pact)), Error::TooEarlyToRelease);
+    world.wait(CLAIM_WINDOW);
+    world.commit(pact, &world.hunter, &[42]);
+    world.wait(DELAY);
+    assert!(world.contract.reveal(&pact, &world.hunter, &world.salt(), &world.bytes(&[42])).difference);
+}
+
+#[test]
 fn a_number_serves_only_once() {
     let world = World::new();
     let terms = world.terms(&echo(), &wrong_on_42());
@@ -102,8 +119,8 @@ fn bad_terms_are_refused_by_name() {
     case(Error::BadAmount, &|t| t.amount = i128::MAX);
     case(Error::BadShare, &|t| t.hunter_share = 0);
     case(Error::BadShare, &|t| t.hunter_share = 10_001);
-    case(Error::BadDeadline, &|t| t.claim_until = 100);
-    case(Error::BadDeadline, &|t| t.claim_until = u32::MAX);
+    case(Error::BadClaimWindow, &|t| t.claim_window = 0);
+    case(Error::BadClaimWindow, &|t| t.claim_window = u32::MAX);
     case(Error::BadRevealDelay, &|t| t.reveal_delay = 0);
     case(Error::BadRevealDelay, &|t| t.reveal_delay = u32::MAX);
     case(Error::BadStepLimit, &|t| t.max_steps = 0);
@@ -244,7 +261,7 @@ fn a_claim_made_at_the_last_moment_can_still_be_revealed() {
     assert!(world.contract.reveal(&pact, &world.hunter, &world.salt(), &world.bytes(&[42])).difference);
 
     let pact = world.propose(&faux_jumeaux::Terms {
-        claim_until: world.env.ledger().sequence() + 10,
+        claim_window: 10,
         ..world.terms(&echo(), &wrong_on_42())
     });
     world.contract.accept(&pact);

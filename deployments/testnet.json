@@ -1,7 +1,7 @@
 {
   "network": "testnet",
-  "contract": "CDYNTLVKBPCBTKRHQPOKEU5AZG5KQXI5MTVXOCJPJSMZCA6JBZIJ4T4R",
-  "wasm": "bba6b1fa6f6df76741c07ae1270633e8c120ca4548c5f644e01da860ea08c24f",
+  "contract": "CAJ7DGTLIMNJ66RFEDVSJYDTW6PPKSSTGFPVPXK64PLN445SPHCESOGI",
+  "wasm": "5f1164840bc5a015fc09f0cc183079f95501eeb18acccf784fb9517836cd5968",
   "programs": {
     "drawing-original": "aa97f664a81f154f2d38ccbcab549c892b6c63c79111d523df0217f1726c4aa0",
     "drawing-published": "b1448c1ff7f7cafc9f565879b1449ec407265ed92a63f3e576261be2d466a9dc",

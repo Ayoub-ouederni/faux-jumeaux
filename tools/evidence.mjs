@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Plays the whole story on the Stellar test network with fresh accounts, and writes every transaction
-// down in deployments/evidence.json, with what it must show. "node check.mjs" reads them back.
+// down in deployments/evidence.json, with what it must show, and in the README. "node check.mjs" reads
+// them back.
 //
 //   node tools/evidence.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -32,7 +33,7 @@ async function company() {
     const proposed = await contract.propose(keys.client, {
       client: keys.client.publicKey(), author: keys.author.publicKey(), token: XLM, amount: 100n * ONE,
       hunter_share: 5000, original: nameOf(files[original]), rewrite: nameOf(files[rewrite]),
-      max_steps: 10_000_000, claim_until: (await chain.ledger()) + 17_280, reveal_delay: 1, trial_window: 300,
+      max_steps: 10_000_000, claim_window: 17_280, reveal_delay: 1, trial_window: 300,
       about: `${original} against ${rewrite}`, ...terms,
     });
     const accepted = await contract.accept(keys.author, proposed.value);
@@ -65,11 +66,8 @@ async function pictures() {
   const { id } = await open('gif-original', 'gif-published');
   note('A GIF of 100 by 100 pixels, decoded by both programs inside one transaction', 'Same',
     await contract.claim(hunter, id, read('tests/inputs/x-trans.gif')));
-  let transactions = 0;
-  const judged = await contract.claim(hunter, id, read('tests/inputs/porsche.gif'), {
-    onProgress: ({ stage }) => { transactions += ['opened', 'advanced', 'ruled'].includes(stage); },
-  });
-  note(`A GIF of 320 by 200 pixels, judged over ${transactions} transactions; this is the last`, 'Same', judged);
+  note('A GIF of 320 by 200 pixels, judged over several transactions; this is the last', 'Same',
+    await contract.claim(hunter, id, read('tests/inputs/porsche.gif')));
   note('A GIF with a strange version number', 'DifferentOutput',
     await contract.claim(hunter, id, read('tests/inputs/strange-version.gif')));
 }
@@ -104,5 +102,18 @@ async function cheats(turn) {
 }
 
 await Promise.all([drawings(), pictures(), dollars(), cheats(0), cheats(1), cheats(2)]);
-writeFileSync(`${ROOT}deployments/evidence.json`, `${JSON.stringify({ contract: address, transactions: evidence }, null, 2)}\n`);
-console.log(`\n${evidence.length} transactions written to deployments/evidence.json`);
+
+const RECORD = `${ROOT}deployments/evidence.json`;
+const former = JSON.parse(readFileSync(RECORD, 'utf8'));
+// Always in the same order, whichever ended first.
+evidence.sort((a, b) => a.what.localeCompare(b.what, 'en'));
+writeFileSync(RECORD, `${JSON.stringify({ contract: address, transactions: evidence }, null, 2)}\n`);
+
+// The README cites some of them: put the new ones in the place of the former ones.
+let readme = readFileSync(`${ROOT}README.md`, 'utf8').replaceAll(former.contract, address);
+for (const { what, tx } of former.transactions) {
+  const successor = evidence.find((one) => one.what === what);
+  if (successor) readme = readme.replaceAll(tx, successor.tx);
+}
+writeFileSync(`${ROOT}README.md`, readme);
+console.log(`\n${evidence.length} transactions written to deployments/evidence.json, and to the README`);
