@@ -1,0 +1,20 @@
+{
+  "name": "faux-jumeaux",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A Stellar contract that runs two versions of a program and pays whoever makes them disagree",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node demo.mjs",
+    "check": "node check.mjs",
+    "test": "node --test tests/",
+    "contract": "stellar contract build --package faux-jumeaux --optimize=false",
+    "vendor": "esbuild js/vendor/stellar-sdk.entry.mjs --bundle --format=esm --minify --legal-comments=inline --platform=browser --target=es2022 --outfile=js/vendor/stellar-sdk.mjs"
+  },
+  "devDependencies": {
+    "@stellar/stellar-sdk": "17.4.0",
+    "esbuild": "^0.27.0"
+  }
+}
