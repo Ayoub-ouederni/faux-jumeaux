@@ -1,0 +1,15 @@
+[package]
+name = "faux-jumeaux-browser"
+description = "The machine of the contract, for the web page and for Node"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+doctest = false
+test = false
+
+[dependencies]
+faux-jumeaux-machine.workspace = true

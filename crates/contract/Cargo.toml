@@ -1,0 +1,18 @@
+[package]
+name = "faux-jumeaux"
+description = "A Stellar contract that runs two versions of a program and pays whoever makes them disagree"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+faux-jumeaux-machine.workspace = true
+soroban-sdk.workspace = true
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

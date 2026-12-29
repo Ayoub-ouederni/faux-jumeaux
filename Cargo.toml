@@ -1,0 +1,26 @@
+[workspace]
+resolver = "2"
+members = ["crates/machine", "crates/contract", "crates/browser"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2021"
+license = "Apache-2.0"
+repository = "https://github.com/Ayoub-ouederni/faux-jumeaux"
+
+[workspace.dependencies]
+faux-jumeaux-machine = { path = "crates/machine" }
+soroban-sdk = "=30.1.0"
+
+[profile.release]
+opt-level = 3
+overflow-checks = true
+debug = 0
+strip = "symbols"
+panic = "abort"
+lto = true
+codegen-units = 1
+
+# The machine is far too slow without optimisation to be tested in plain debug mode.
+[profile.dev.package.faux-jumeaux-machine]
+opt-level = 3
