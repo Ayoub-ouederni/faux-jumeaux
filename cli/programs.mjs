@@ -60,17 +60,15 @@ export async function build(sources, { output, include = [], define = [] }) {
 }
 
 function report(bench, input) {
-  let duel = bench.duel(input);
-  const trial = duel.verdict === 'NeedsTrial';
-  if (trial) duel = bench.duel(input, { totalSteps: 2 ** 31 });
-  const { verdict, original, rewrite } = duel;
+  const duel = bench.judge(input);
+  const { verdict, original, rewrite, large } = duel;
   console.log(`\n  input     ${describe(input)}`);
   for (const [name, { output, exitCode, steps }] of Object.entries({ original, rewrite })) {
     console.log(`  ${name.padEnd(8)}  ${describe(output)}   (exit code ${exitCode | 0}, ${count(steps)} steps)`);
   }
   const at = firstDifference(original.output, rewrite.output);
   console.log(`\n  ${verdict}${verdict === 'DifferentOutput' && at >= 0 ? `, from byte ${at}` : ''}`);
-  if (trial) console.log(`  More than ${count(STEPS_PER_TRANSACTION)} steps: the contract would judge this over several transactions.`);
+  if (large) console.log(`  More than ${count(STEPS_PER_TRANSACTION)} steps: the contract would judge this over several transactions.`);
   return duel;
 }
 

@@ -88,29 +88,26 @@ function* programs(zig) {
 }
 
 const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex');
-const sums = new Map();
-if (!update) {
-  for (const line of readFileSync(join(BUILT, 'SHA256SUMS'), 'utf8').trim().split('\n')) {
-    const [hash, file] = line.split(/\s+/);
-    sums.set(file, hash);
-  }
-}
+const sums = new Map(readFileSync(join(BUILT, 'SHA256SUMS'), 'utf8').trim().split('\n')
+  .map((line) => line.split(/\s+/).reverse()));
 
 let wrong = 0;
-const built = [];
 for (const [name, program] of programs(await findZig())) {
   const file = `${name}.fj`;
   const hash = sha256(program);
-  built.push(`${hash}  ${file}`);
+  const verdict = update ? 'written' : sums.get(file) === hash ? 'identical' : 'DIFFERENT';
   if (update) {
     mkdirSync(join(BUILT, 'riscv-tests'), { recursive: true });
     writeFileSync(join(BUILT, file), program);
+    sums.set(file, hash);
   }
-  const verdict = update ? 'written' : sums.get(file) === hash ? 'identical' : 'DIFFERENT';
   wrong += verdict === 'DIFFERENT';
   console.log(`${verdict}  ${hash.slice(0, 16)}  ${String(program.length).padStart(6)} bytes  ${file}`);
 }
-if (update) writeFileSync(join(BUILT, 'SHA256SUMS'), built.sort((a, b) => (a.slice(66) < b.slice(66) ? -1 : 1)).join('\n') + '\n');
+if (update) {
+  const lines = [...sums.keys()].sort().map((file) => `${sums.get(file)}  ${file}\n`);
+  writeFileSync(join(BUILT, 'SHA256SUMS'), lines.join(''));
+}
 if (wrong) {
   console.error(`${wrong} program(s) differ from programs/built/SHA256SUMS`);
   process.exit(1);

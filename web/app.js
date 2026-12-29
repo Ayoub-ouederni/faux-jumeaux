@@ -43,9 +43,11 @@ async function start() {
   });
   purse.addEventListener('wire', ({ detail: { what, hash, at } }) => {
     const time = at.toLocaleTimeString('en-GB');
-    $('.wire').prepend(el('li', {}, el('time', {}, time), ' ', what, hash
+    const wire = $('.wire');
+    wire.prepend(el('li', {}, el('time', {}, time), ' ', what, hash
       ? el('a', { href: `${TESTNET.explorer}/tx/${hash}`, target: '_blank', rel: 'noopener', 'aria-label': `See transaction ${hash}` }, 'tx')
       : null));
+    wire.classList.toggle('is-long', wire.scrollHeight > wire.clientHeight);
     $('.wire-empty').hidden = true;
   });
 

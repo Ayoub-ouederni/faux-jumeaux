@@ -150,6 +150,7 @@ node fj.mjs open original.fj rewrite.fj --amount 100</pre>
         <section class="coupon" aria-label="Claim coupon">
           <h2>Good for 50&nbsp;XLM</h2>
           <p class="coupon-verdict">Loading the two programs…</p>
+          <p class="coupon-note" hidden>Too large for one transaction: the contract will judge it over several, in about a minute.</p>
           <p class="coupon-input"></p>
           <button type="button" class="coupon-button" disabled>Cut out and claim</button>
           <ol class="coupon-steps"></ol>
@@ -166,6 +167,22 @@ node fj.mjs open original.fj rewrite.fj --amount 100</pre>
         <ul class="wire"></ul>
       </section>
     </aside>
+
+    <section class="story">
+      <h2>What the money is for</h2>
+      <div class="story-columns">
+        <div><h3>The client</h3>
+          <p>has an old library rewritten, by an AI or by a person. The tests pass, but tests only cover what somebody
+            thought of. So the client holds back part of the price, and locks it in a pact on the ledger.</p></div>
+        <div><h3>The author</h3>
+          <p>of the rewrite looks at the two programs and accepts. If nobody can tell them apart before the deadline,
+            the author gets everything.</p></div>
+        <div><h3>Anyone else</h3>
+          <p>may look for an input that separates them. The contract runs both programs on it. If the answers differ, the
+            finder is paid in that same transaction and the rest goes back to the client.</p></div>
+      </div>
+      <p class="note">Here you are the third one, and this page plays the two others with test money.</p>
+    </section>
   </div>
 
   <footer>

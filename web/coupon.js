@@ -17,7 +17,6 @@ export const VERDICTS = {
   OriginalOutOfMemory: ['No verdict', 'This input fills the memory of the original. That is never a difference.'],
   RewriteOutOfMemory: ['No verdict', 'This input fills the memory of the rewrite. That is never a difference.'],
   OriginalTooLong: ['No verdict', 'The original needs more steps than the pact allows.'],
-  NeedsTrial: ['Too large', 'Too large for one transaction. The contract will judge it over several.'],
 };
 
 const STEPS = [
@@ -42,22 +41,21 @@ export class Coupon {
 
   /**
    * Fills the coupon in.
-   * @param {{ pair, input: Uint8Array, verdict: string, difference: boolean }} claim
+   * @param {{ pair, input: Uint8Array, verdict: string, difference: boolean, large?: boolean }} claim
    */
   fill(claim) {
     this.#claim = claim;
     if (this.#busy) return;
-    const { input, verdict, difference } = claim;
-    const promising = difference || verdict === 'NeedsTrial';
-    this.#root.dataset.state = promising ? 'promising' : 'plain';
-    $('.coupon-verdict', this.#root).textContent = {
-      Same: 'These two answers are identical.', NeedsTrial: 'Only the contract can tell.',
-    }[verdict] ?? (difference ? 'These two answers differ!' : VERDICTS[verdict][1]);
+    const { input, verdict, difference, large } = claim;
+    this.#root.dataset.state = difference ? 'promising' : 'plain';
+    $('.coupon-verdict', this.#root).textContent = difference ? 'These two answers differ!'
+      : verdict === 'Same' ? 'These two answers are identical.' : VERDICTS[verdict][1];
+    $('.coupon-note', this.#root).hidden = !large;
     const bytes = hex(input).match(/../g) ?? [];
     $('.coupon-input', this.#root).textContent = bytes.length > 28 ? `${bytes.slice(0, 26).join(' ')} … ${count(bytes.length)} bytes` : bytes.join(' ');
     const button = $('.coupon-button', this.#root);
     button.disabled = false;
-    button.textContent = promising ? 'Cut out and claim' : 'Claim anyway';
+    button.textContent = difference ? 'Cut out and claim' : 'Claim anyway';
     this.#clearAnswer();
   }
 

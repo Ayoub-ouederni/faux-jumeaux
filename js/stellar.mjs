@@ -4,14 +4,17 @@ import {
   TransactionBuilder, assembleTransaction, hash, nativeToScVal, scValToNative,
 } from './vendor/stellar-sdk.mjs';
 
-export { Address, Keypair, StrKey };
+export { Address, Asset, Keypair, Operation, StrKey };
 
 export const TESTNET = {
   passphrase: Networks.TESTNET,
   /** The first that answers is used. */
   rpc: ['https://soroban-testnet.stellar.org', 'https://soroban-rpc.testnet.stellar.gateway.fm'],
   friendbot: 'https://friendbot.stellar.org',
+  horizon: 'https://horizon-testnet.stellar.org',
   explorer: 'https://stellar.expert/explorer/testnet',
+  /** Milliseconds a server has to answer. */
+  patience: 12_000,
 };
 /** The contract of the native token on the test network. */
 export const XLM = Asset.native().contractId(TESTNET.passphrase);
@@ -83,6 +86,15 @@ const LIMITS = { instructions: 400_000_000, writeBytes: 132_096, writes: 200, en
 
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
+/** A server that says nothing must not block everything: after a while, another one is asked. */
+function within(milliseconds, promise) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer in ${milliseconds / 1000} s`)), milliseconds);
+  });
+  return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
 /** Turns a failed call into an error with a name, using its diagnostic events. */
 function explain(text, events = []) {
   if (/Error\(Budget, ExceededLimit\)/.test(text)) return new TooMuch('this needs more than one transaction');
@@ -116,7 +128,7 @@ export class Chain {
     for (let round = 0; round < 2; round++) {
       for (const server of [...this.#servers]) {
         try {
-          return await question(server);
+          return await within(this.network.patience, question(server));
         } catch (error) {
           if (error?.code === 404 || /not found/i.test(error?.message)) throw error;
           trouble = error;
@@ -130,7 +142,7 @@ export class Chain {
   }
 
   async ledger() {
-    return (await this.#ask((server) => server.getLatestLedger())).sequence;
+    return (await this.#ask((server) => server.getHealth())).latestLedger;
   }
 
   /** Waits until the network has closed the ledger `sequence`. */
@@ -147,7 +159,7 @@ export class Chain {
   async fund(address) {
     for (let attempt = 0; ; attempt++) {
       try {
-        const answer = await fetch(`${this.network.friendbot}/?addr=${encodeURIComponent(address)}`);
+        const answer = await within(30_000, fetch(`${this.network.friendbot}/?addr=${encodeURIComponent(address)}`));
         if (answer.ok || (await answer.text()).includes('already')) break;
         if (attempt === 3) throw new Error(`status ${answer.status}`);
       } catch (error) {
@@ -167,12 +179,11 @@ export class Chain {
     throw new NetworkTrouble('the new account does not show up');
   }
 
-  async #build(source, operation) {
+  async #build(source, ...operations) {
     const account = await this.#ask((server) => server.getAccount(source));
-    return new TransactionBuilder(account, { fee: '10000', networkPassphrase: this.network.passphrase })
-      .addOperation(operation)
-      .setTimeout(120)
-      .build();
+    const builder = new TransactionBuilder(account, { fee: '10000', networkPassphrase: this.network.passphrase });
+    for (const operation of operations) builder.addOperation(operation);
+    return builder.setTimeout(120).build();
   }
 
   async #simulate(transaction) {
@@ -271,6 +282,15 @@ export class Chain {
     }
   }
 
+  /** Sends operations that call no contract, such as opening a trustline. */
+  sendClassic(keypair, ...operations) {
+    return this.#inTurn(keypair, async () => {
+      const transaction = await this.#build(keypair.publicKey(), ...operations);
+      transaction.sign(keypair);
+      return this.deliver({ transaction });
+    });
+  }
+
   /** Installs the contract and returns its address. */
   async deploy(keypair, wasm) {
     const installed = await this.send(keypair, Operation.uploadContractWasm({ wasm }));
@@ -285,6 +305,20 @@ export class Chain {
   /** The SHA-256 of the code a contract runs, as the network stores it. */
   async codeOf(contract) {
     return hex(hash(await this.#ask((server) => server.getContractWasmByContractId(contract))));
+  }
+
+  /** The last ledger a contract is sure to live to, if nobody uses it any more. */
+  async livesUntil(contract) {
+    const { entries } = await this.#ask((server) => server.getLedgerEntries(new Contract(contract).getFootprint()));
+    return entries[0]?.liveUntilLedgerSeq ?? 0;
+  }
+
+  /** Did a past transaction succeed? Undefined if the network has no trace of it. */
+  async succeeded(transaction) {
+    const answer = await within(this.network.patience, fetch(`${this.network.horizon}/transactions/${transaction}`));
+    if (answer.status === 404) return undefined;
+    if (!answer.ok) throw new NetworkTrouble(`horizon answers ${answer.status}`);
+    return (await answer.json()).successful;
   }
 
   /** Balance of an account in a token, in the smallest unit. */
@@ -383,7 +417,8 @@ export class FauxJumeaux {
       return [field, isHash ? fromHex(terms[field]) : terms[field]];
     }));
     for (;;) {
-      const [number] = crypto.getRandomValues(new Uint32Array(1));
+      // Short enough to be read aloud. If it is taken, the contract says so.
+      const number = 1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 999_999);
       try {
         return { ...(await this.#send(keypair, 'propose', u64(number), nativeToScVal(plain, { type }))), value: BigInt(number) };
       } catch (error) {

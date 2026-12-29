@@ -104,7 +104,7 @@ describe(`The page, in ${ENGINE}`, { concurrency: 9 }, () => {
   test('pictures: a large one is judged over several transactions', async () => {
     const { tab, shot, leave } = await visitor('trial', 'pictures');
     await tab.click('[data-file="porsche.gif"]');
-    await tab.waitForFunction(() => document.querySelector('.coupon-verdict').textContent === 'Only the contract can tell.');
+    await tab.waitForFunction(() => !document.querySelector('.coupon-note').hidden);
     await tab.click('.coupon-button');
     await tab.waitForSelector('.coupon-steps .is-running:has-text("Trial, transaction 3"), .coupon-answer .stamp', { timeout: 2 * MINUTES });
     await shot('1-running');

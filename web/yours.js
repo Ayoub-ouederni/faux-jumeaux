@@ -72,7 +72,7 @@ export class YoursPage {
       this.#bench.load(...this.#programs);
     }
     const input = this.#input;
-    const { verdict, difference, original, rewrite } = this.#bench.duel(input);
+    const { verdict, difference, original, rewrite, large } = this.#bench.judge(input);
     const printable = input.every((byte) => byte >= 32 && byte < 127);
     if (!keepText) $('#your-input', root).value = printable ? String.fromCharCode(...input) : '';
     $('#your-input', root).placeholder = printable ? '' : `${count(input.length)} bytes: ${hex(input.subarray(0, 12)).match(/../g)?.join(' ')}…`;
@@ -88,7 +88,7 @@ export class YoursPage {
     const [title, sentence] = VERDICTS[verdict];
     $('.your-verdict', root).replaceChildren(el('b', {}, `${title}. `), sentence);
     $('.your-verdict', root).classList.toggle('is-hot', difference);
-    this.#coupon.fill({ pair: this.#pair(), input, verdict, difference });
+    this.#coupon.fill({ pair: this.#pair(), input, verdict, difference, large });
   }
 
   #pair() {

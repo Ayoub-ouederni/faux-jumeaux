@@ -4,114 +4,132 @@
     {
       "what": "The client locks 100 XLM on \"giflib and its rewrite draw the same\"",
       "shows": "propose",
-      "tx": "81d7474338dd45e8a34ef302eafbde0aa0cc7005be6d8ffa48ae6bf04a9b17ad",
+      "tx": "8a972790ed49f9253c54dc1a1cd3e50ae6526be6141d7510265b47a22b7e0447",
       "instructions": 1947973
     },
     {
       "what": "The author of the rewrite accepts",
       "shows": "accept",
-      "tx": "e9f81c1bcdf76ccc40e018eca8d93dc7784eb1c2af5766c001ab0fb24d089b2c",
+      "tx": "fbbe0d0dc09b1af14a6f01f05f766e5a74285e178fbbaa6eef9eb0ad7b8701aa",
       "instructions": 1442561
     },
     {
-      "what": "Cheat: Copy somebody else’s claim",
-      "shows": "NoSuchCommitment",
-      "tx": "c26ac3d8b275af003f405c0a9c247f729f743142ef9a7d1ebac50a81f50fad4b"
+      "what": "A pact in USDC: the client locks 10",
+      "shows": "propose",
+      "tx": "c7c913e7f7bb6db5dc17282380f68165dc0b2903fb13c1b7dd4bd89b4d7f3f8f",
+      "instructions": 1973634
     },
     {
       "what": "Cheat: Open the envelope at once",
       "shows": "RevealTooEarly",
-      "tx": "60f8e8a171ba85e4fcad346a8b97494e7e9b3c75b0a234afed6fbd7cbc857b4f"
+      "tx": "1a6390c7c6637c2f93dcda953ebb5ae4075fdaf9a555e5c7ffe4a5a1b90fae72"
     },
     {
-      "what": "A GIF of 100 by 100 pixels, decoded twice inside one transaction",
+      "what": "Cheat: Copy somebody else’s claim",
+      "shows": "NoSuchCommitment",
+      "tx": "6519baeef2e553c286dff83fba03efbff5c780f3a1d9d133947bd70a968c9276"
+    },
+    {
+      "what": "A GIF of 100 by 100 pixels, decoded by both programs inside one transaction",
       "shows": "Same",
-      "tx": "e541b0680b74cf19bae5a539eeb955c62cb0cc12b2b2182fcb3d9fe2dfadc007",
+      "tx": "1608ad6dd28959f70f78599ff29cb37770820ca933d82e1209bcc9435a3d96a4",
       "instructions": 290324242
-    },
-    {
-      "what": "Cheat: Leave with the money (the author)",
-      "shows": "TooEarlyToRelease",
-      "tx": "7061b559feb6a84cbd628630a5ee29e8438902f805c8f3a1c2b4f7865f4a123a"
-    },
-    {
-      "what": "Cheat: Become another program",
-      "shows": "RewriteCrashed",
-      "tx": "b10b811d7fc25987b05a7c0208e6d5421c4c0be4e8e385ded25309d56142b835",
-      "instructions": 1772502
     },
     {
       "what": "A rectangle inside the picture",
       "shows": "Same",
-      "tx": "d81e18e97dc92ff31037c70cc74050bcf6e99982de1d653b87c885bc01314756",
+      "tx": "f14b933f6356d06b38a29dca094061862b69cd72683b0af5024e5face0ee3d17",
       "instructions": 4365728
     },
     {
-      "what": "Cheat: Send a giant",
-      "shows": "OriginalOutOfMemory",
-      "tx": "5c4bf8b5942166ec116f95f63e0bc2b651059e10a47a78a6c37dd5b1fd9f39a9",
-      "instructions": 16097029
+      "what": "Cheat: Leave with the money (the author)",
+      "shows": "TooEarlyToRelease",
+      "tx": "55a905b4315b21aaa7e022a62de12c9a50bdfeb59c0129dc6beff4b82d258e23"
+    },
+    {
+      "what": "Cheat: Become another program",
+      "shows": "RewriteCrashed",
+      "tx": "e7971042b279efbae1477ee6a53004f329d0f8e05a12621a0279535b3fa7a629",
+      "instructions": 1772502
+    },
+    {
+      "what": "The hunter wins 5 USDC but has no trustline: the contract keeps them in their name",
+      "shows": "DifferentOutput",
+      "tx": "5d35c3b8ecd39b4851659cba1a054cb554ae97e51edf6b19f64fe787e15a544f",
+      "instructions": 4850089
     },
     {
       "what": "Cheat: Claim a difference that is not there",
       "shows": "Same",
-      "tx": "66c24ff6349a52b0f183516e760b8c42635a1a7ec1d5f217ef823fe93e9f0b48"
+      "tx": "2c92621fa1f3977531a12ca5d822ebfe598efd6d0466a977c0eb58cdc4c7f83e"
+    },
+    {
+      "what": "Cheat: Send a giant",
+      "shows": "OriginalOutOfMemory",
+      "tx": "62e106400950343506f2aba1273bcb9a1397b3680abf1f9fec9f5b62c3d5d5a5",
+      "instructions": 16097029
+    },
+    {
+      "what": "The hunter opens a trustline and collects the 5 USDC",
+      "shows": "withdraw",
+      "tx": "397d13fbb030e9d1496125db38c5b3ab02820c105d1fac38e0e70e22cdb6ff46",
+      "instructions": 1512646
     },
     {
       "what": "A rectangle that sticks out: 50 XLM to the hunter, 50 back to the client",
       "shows": "DifferentOutput",
-      "tx": "967dbad6382325f897d141c00af5781977925be86c55741dd657460b002492a6",
-      "instructions": 4734882
+      "tx": "8bd290621a85e2a731261950352b4a5639212fa091844875aee55b3cbebed715",
+      "instructions": 4735232
     },
     {
       "what": "Cheat: Be paid twice",
       "shows": "AlreadyPaid",
-      "tx": "215e38f6eb89f634705302d63bcebd41c380e740e87fc7062416014ca13f2ba0"
-    },
-    {
-      "what": "Cheat: Never answer",
-      "shows": "RewriteTooSlow",
-      "tx": "108cbbd357f08f04dc92fab9e9a694a1f02eb530565ab4c1316a27d7b236d54c",
-      "instructions": 6504995
+      "tx": "4d1580b62785eb3d0a0843740f9d70cec0cef056d29625b2b295e59e3f31c7fe"
     },
     {
       "what": "Cheat: Use a claim made for another pact",
       "shows": "NoSuchCommitment",
-      "tx": "dbbf8be9bc2291f7c36e856e115970eb7ab099891f49a4a13f1e649a1f2b1ea1"
+      "tx": "4f2d35d5d3feb21f7cc930d58756c13989b77a94298faa6921d24b43d610666a"
     },
     {
-      "what": "Cheat: Say it does not count",
-      "shows": "RewriteCrashed",
-      "tx": "edc41365f7dd243f618be7f6b4fd5235a3f80082df61f908faebee392df21af6",
-      "instructions": 1811065
+      "what": "Cheat: Never answer",
+      "shows": "RewriteTooSlow",
+      "tx": "849ed123cf59bd270cf68355ca19fedc7f21384a86ba78b9c7f16e61507b2aac",
+      "instructions": 6504995
     },
     {
       "what": "Cheat: Take the money back (the client)",
       "shows": "PactAlreadyAccepted",
-      "tx": "a2d9176ba7f70b2c52686933f2f309344d9d8420347130e498509361c279925c"
+      "tx": "e46d1bb500bafa386e605b07308cff2492f33c808b0066ab58a7aed2f4a9321c"
+    },
+    {
+      "what": "Cheat: Say it does not count",
+      "shows": "RewriteCrashed",
+      "tx": "7046e54ffd86d5b0c83d91d8599196fdd8cf6f85a7e9847687f973cbf8beda58",
+      "instructions": 1811065
     },
     {
       "what": "Cheat: Look over the wall",
       "shows": "RewriteCrashed",
-      "tx": "0699c0ffaacee909b1a6f35c39e555f40452ec8ca16235e1d1d391a3b2911999",
+      "tx": "b13703d8e638f7bb0aef06fd0130a4d321e91fadf870040f8b65beaf94521c40",
       "instructions": 1772516
     },
     {
       "what": "The same rectangle against the corrected rewrite",
       "shows": "Same",
-      "tx": "43f56e6bee62bfdd2d55ae5d2e79db5dabe2fb2bf9a0346515c8f5ece9652d20",
+      "tx": "219510c76967ae8d6fee1efe7f0bc984e3a70e8055e3d12ce11b15ffe295dd1a",
       "instructions": 4549796
     },
     {
       "what": "A GIF of 320 by 200 pixels, judged over 8 transactions; this is the last",
       "shows": "Same",
-      "tx": "b350f23a661e6a365a2242d4181af726da810b841262443b0f7babf8fdc37b3e",
+      "tx": "a3a852fb20f5c36f2f4c9b838f7561d50cd758a93ccfbc1ad88854990521bf58",
       "instructions": 67945144
     },
     {
       "what": "A GIF with a strange version number",
       "shows": "DifferentOutput",
-      "tx": "80d216a64dbda74752e69284c9da57ac7e3891d269edd4981d90acfc07c848f2",
+      "tx": "478b39a346f641dbb4e3a8d7506210e8e8a4e24d7423e9611a45136ebcb8d471",
       "instructions": 20381943
     }
   ]

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import { CHEATS } from '../js/cheats.mjs';
 import { PROGRAMS } from '../js/setup.mjs';
-import { Chain, FauxJumeaux, Keypair, ONE, TESTNET, XLM, nameOf } from '../js/stellar.mjs';
+import { Asset, Chain, FauxJumeaux, Keypair, ONE, Operation, TESTNET, XLM, nameOf } from '../js/stellar.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => new Uint8Array(readFileSync(ROOT + path));
@@ -63,7 +63,7 @@ async function drawings() {
 async function pictures() {
   const { contract, keys: { hunter }, open } = await company();
   const { id } = await open('gif-original', 'gif-published');
-  note('A GIF of 100 by 100 pixels, decoded twice inside one transaction', 'Same',
+  note('A GIF of 100 by 100 pixels, decoded by both programs inside one transaction', 'Same',
     await contract.claim(hunter, id, read('tests/inputs/x-trans.gif')));
   let transactions = 0;
   const judged = await contract.claim(hunter, id, read('tests/inputs/porsche.gif'), {
@@ -74,7 +74,24 @@ async function pictures() {
     await contract.claim(hunter, id, read('tests/inputs/strange-version.gif')));
 }
 
-/** Every cheat of js/cheats.mjs. The odd ones and the even ones go to two companies, to save time. */
+/** The test dollars of Circle, bought on Stellar's own exchange. The hunter cannot receive them yet. */
+async function dollars() {
+  const { chain, contract, keys: { client, hunter }, open } = await company();
+  const usdc = new Asset('USDC', 'GBBD47IF6LWK7P7MDEVSCWR7DPUWV3NY3DTQEVFL4NAT4AQH3ZLLFLA5');
+  const token = usdc.contractId(TESTNET.passphrase);
+  await chain.sendClassic(client, Operation.changeTrust({ asset: usdc }), Operation.pathPaymentStrictReceive({
+    sendAsset: Asset.native(), sendMax: '500', destination: client.publicKey(), destAsset: usdc, destAmount: '10', path: [],
+  }));
+  const { id, proposed } = await open('drawing-original', 'drawing-published', { token, amount: 10n * ONE });
+  note('A pact in USDC: the client locks 10', 'propose', proposed);
+  note('The hunter wins 5 USDC but has no trustline: the contract keeps them in their name', 'DifferentOutput',
+    await contract.claim(hunter, id, read('tests/inputs/rectangle-overhang.bin')));
+  await chain.sendClassic(hunter, Operation.changeTrust({ asset: usdc }));
+  note('The hunter opens a trustline and collects the 5 USDC', 'withdraw', await contract.withdraw(hunter, token, hunter.publicKey()));
+  if (await chain.balance(token, hunter.publicKey()) !== 5n * ONE) throw new Error('the hunter should have 5 USDC');
+}
+
+/** Every cheat of js/cheats.mjs. Shared out between three companies, to save time. */
 async function cheats(turn) {
   const world = await company();
   const { id: trap } = await world.open('cheat-original', 'cheat-forever', { reveal_delay: 60, amount: 10n * ONE });
@@ -86,6 +103,6 @@ async function cheats(turn) {
   }
 }
 
-await Promise.all([drawings(), pictures(), cheats(0), cheats(1), cheats(2)]);
+await Promise.all([drawings(), pictures(), dollars(), cheats(0), cheats(1), cheats(2)]);
 writeFileSync(`${ROOT}deployments/evidence.json`, `${JSON.stringify({ contract: address, transactions: evidence }, null, 2)}\n`);
 console.log(`\n${evidence.length} transactions written to deployments/evidence.json`);

@@ -61,6 +61,13 @@ export class Bench {
     return { verdict, difference: isDifference(verdict), original, rewrite };
   }
 
+  /** Same as `duel`, however many transactions it takes. `large` says if one is not enough. */
+  judge(input) {
+    const duel = this.duel(input);
+    if (duel.verdict !== 'NeedsTrial') return { ...duel, large: false };
+    return { ...this.duel(input, { totalSteps: 2 ** 31 }), large: true };
+  }
+
   /** Runs only one of the two programs (0: the original, 1: the rewrite). */
   run(side, input, steps = STEPS_PER_TRANSACTION) {
     this.#setInput(input);

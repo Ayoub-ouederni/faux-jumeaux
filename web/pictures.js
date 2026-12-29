@@ -89,11 +89,8 @@ export class PicturesPage {
       this.#bench.load(this.#files['gif-original'], this.#files[`gif-${this.#twin}`]);
     }
     const input = this.#file;
-    let duel = this.#bench.duel(input);
-    // Shows what both say even when the contract would need several transactions.
-    const { verdict } = duel;
-    if (verdict === 'NeedsTrial') duel = this.#bench.duel(input, { totalSteps: 2 ** 31 });
-    const difference = duel.difference;
+    const duel = this.#bench.judge(input);
+    const { verdict, difference, large } = duel;
     const answered = !['OriginalOutOfMemory', 'OriginalCrashed', 'OriginalTooLong', 'OutOfScope'].includes(duel.verdict);
     const sides = answered ? [readOut(duel.original), readOut(duel.rewrite)] : [null, null];
 
@@ -122,7 +119,7 @@ export class PicturesPage {
     $('.twin-name', root).textContent = this.#twin === 'published' ? 'giflib-rs 6.1.3, in Rust' : 'giflib-rs corrected, in Rust';
     for (const button of root.querySelectorAll('[data-twin]')) button.setAttribute('aria-pressed', button.dataset.twin === this.#twin);
     for (const button of root.querySelectorAll('[data-file]')) button.setAttribute('aria-pressed', button.dataset.file === this.#name);
-    this.#coupon.fill({ pair: this.#pair(), input, verdict, difference });
+    this.#coupon.fill({ pair: this.#pair(), input, verdict, difference, large });
   }
 
   #pair() {
