@@ -1,0 +1,359 @@
+// Talks to the Faux Jumeaux contract. Works in a browser and in Node.
+import {
+  Address, Asset, Contract, Keypair, Networks, Operation, Server, StrKey, TransactionBuilder,
+  assembleTransaction, hash, nativeToScVal, scValToNative,
+} from './vendor/stellar-sdk.mjs';
+
+export { Address, Keypair, StrKey };
+
+export const TESTNET = {
+  passphrase: Networks.TESTNET,
+  /** The first that answers is used. */
+  rpc: ['https://soroban-testnet.stellar.org', 'https://soroban-rpc.testnet.stellar.gateway.fm'],
+  friendbot: 'https://friendbot.stellar.org',
+  explorer: 'https://stellar.expert/explorer/testnet',
+};
+/** The contract of the native token on the test network. */
+export const XLM = Asset.native().contractId(TESTNET.passphrase);
+/** Units in one XLM or one USDC. */
+export const ONE = 10_000_000n;
+/** Seconds between two ledgers. */
+export const LEDGER_SECONDS = 5;
+
+/** Same numbers as crates/contract/src/error.rs. */
+export const ERRORS = {
+  1: ['NotAProgram', 'This file is not a .fj program, or its header lies.'],
+  2: ['ProgramTooLarge', 'The program does not fit in one storage entry.'],
+  3: ['ProgramNotFound', 'Nobody published a program with this hash.'],
+  10: ['BadAmount', 'The amount held back must be positive.'],
+  11: ['BadShare', 'The share of the hunter must be between 1 and 10,000 basis points.'],
+  12: ['BadDeadline', 'The deadline is in the past, or more than a year away.'],
+  13: ['BadRevealDelay', 'The reveal delay must be between 1 ledger and a day.'],
+  14: ['BadStepLimit', 'The step limit is zero or too large.'],
+  15: ['BadTrialWindow', 'The trial window is too short or too long.'],
+  16: ['SameProgram', 'The original and the rewrite are the same program.'],
+  17: ['TokenTookAFee', 'The token delivered less than the amount asked.'],
+  20: ['PactNotFound', 'There is no pact with this number.'],
+  21: ['PactNotAccepted', 'The author of the rewrite has not accepted this pact yet.'],
+  22: ['PactAlreadyAccepted', 'This pact was accepted: it can no longer be cancelled or accepted again.'],
+  23: ['AlreadyPaid', 'A difference was already found and paid for.'],
+  24: ['AlreadyReleased', 'Nobody found a difference in time, and the author was paid.'],
+  25: ['PactCancelled', 'The client withdrew this pact before it was accepted.'],
+  26: ['TooEarlyToRelease', 'The author cannot be paid while a claim may still arrive.'],
+  30: ['ClaimsClosed', 'The deadline for new claims has passed.'],
+  31: ['AlreadyCommitted', 'This exact commitment is already recorded.'],
+  32: ['NoSuchCommitment', 'Nothing was committed for this pact, this account, this salt and this input.'],
+  33: ['RevealTooEarly', 'The commitment is too recent: wait a few ledgers.'],
+  34: ['RevealTooLate', 'The time to reveal this claim has passed.'],
+  35: ['InputTooLong', 'The input is too long.'],
+  36: ['NeedsTrial', 'This duel does not fit in one transaction: open a trial.'],
+  50: ['NothingToWithdraw', 'Nothing is waiting for this account.'],
+};
+
+/** The contract said no, and why. */
+export class Refused extends Error {
+  constructor(code) {
+    const [name, sentence] = ERRORS[code] ?? [`Error${code}`, 'The contract refused.'];
+    super(`${name}: ${sentence}`);
+    Object.assign(this, { name: 'Refused', code, reason: name, sentence });
+  }
+}
+
+/** The network could not be reached, or did not take the transaction. */
+export class NetworkTrouble extends Error {
+  name = 'NetworkTrouble';
+}
+
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+/** Turns a failed call into an error with a name, using its diagnostic events. */
+function explain(text, events = []) {
+  const errors = events.map((entry) => entry.event.body.v0)
+    .filter(({ topics }) => topics[0]?.type === 'scvSymbol' && scValToNative(topics[0]) === 'error')
+    .map(({ topics, data }) => ({ code: topics[1]?.error?.contractCode, story: [scValToNative(data)].flat()[0] }));
+  // These words mark an error returned by a contract written in Rust: ours. Tokens have numbers too,
+  // but they mean something else.
+  const last = errors.at(-1);
+  if (last?.code !== undefined && String(last.story).startsWith('escalating Ok(')) return new Refused(last.code);
+  const reason = typeof errors[0]?.story === 'string' ? errors[0].story : text;
+  return Object.assign(new Error(reason), { name: 'CallFailed', details: text });
+}
+
+/** A Stellar network, seen through its RPC servers. */
+export class Chain {
+  #servers;
+
+  constructor(network = TESTNET) {
+    this.network = network;
+    this.#servers = network.rpc.map((url) => new Server(url, { allowHttp: url.startsWith('http://') }));
+  }
+
+  /** Asks the servers in turn until one answers. An answer that is a refusal counts as an answer. */
+  async #ask(question) {
+    let trouble;
+    for (let round = 0; round < 2; round++) {
+      for (const server of [...this.#servers]) {
+        try {
+          return await question(server);
+        } catch (error) {
+          if (error?.code === 404 || /not found/i.test(error?.message)) throw error;
+          trouble = error;
+          // This one goes to the back of the queue.
+          this.#servers = [...this.#servers.filter((other) => other !== server), server];
+        }
+      }
+      await wait(1500);
+    }
+    throw new NetworkTrouble(`the network does not answer (${trouble?.message ?? trouble})`, { cause: trouble });
+  }
+
+  async ledger() {
+    return (await this.#ask((server) => server.getLatestLedger())).sequence;
+  }
+
+  /** Waits until the network has closed the ledger `sequence`. */
+  async waitForLedger(sequence, onTick = () => {}) {
+    for (;;) {
+      const now = await this.ledger();
+      onTick(now);
+      if (now >= sequence) return now;
+      await wait(Math.max(1000, (sequence - now - 1) * LEDGER_SECONDS * 1000));
+    }
+  }
+
+  /** Creates an account and fills it with test money. */
+  async fund(address) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const answer = await fetch(`${this.network.friendbot}/?addr=${encodeURIComponent(address)}`);
+        if (answer.ok || (await answer.text()).includes('already')) break;
+        if (attempt === 3) throw new Error(`status ${answer.status}`);
+      } catch (error) {
+        if (attempt === 3) throw new NetworkTrouble(`friendbot does not answer (${error.message})`);
+      }
+      await wait(2000 * (attempt + 1));
+    }
+    // The RPC servers may be one ledger behind.
+    for (let attempt = 0; attempt < 15; attempt++) {
+      try {
+        await this.#ask((server) => server.getAccount(address));
+        return;
+      } catch {
+        await wait(1000);
+      }
+    }
+    throw new NetworkTrouble('the new account does not show up');
+  }
+
+  async #build(source, operation) {
+    const account = await this.#ask((server) => server.getAccount(source));
+    return new TransactionBuilder(account, { fee: '10000', networkPassphrase: this.network.passphrase })
+      .addOperation(operation)
+      .setTimeout(120)
+      .build();
+  }
+
+  async #simulate(transaction) {
+    const simulation = await this.#ask((server) => server.simulateTransaction(transaction));
+    if (simulation.error) throw explain(simulation.error, simulation.events);
+    return simulation;
+  }
+
+  /** Runs a call without sending anything. */
+  async view(operation, source) {
+    const simulation = await this.#simulate(await this.#build(source, operation));
+    return { value: decode(simulation.result?.retval), cost: costOf(simulation) };
+  }
+
+  /** Simulates and signs, but does not send. */
+  async prepare(keypair, operation) {
+    const draft = await this.#build(keypair.publicKey(), operation);
+    const simulation = await this.#simulate(draft);
+    const transaction = assembleTransaction(draft, simulation).build();
+    transaction.sign(keypair);
+    return { transaction, cost: costOf(simulation) };
+  }
+
+  /** Sends a signed transaction and waits for its result. */
+  async deliver({ transaction, cost }) {
+    const sent = await this.#ask((server) => server.sendTransaction(transaction));
+    if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
+      throw Object.assign(new NetworkTrouble(`the network refused the transaction (${sent.status})`), { sent });
+    }
+    for (let attempt = 0; attempt < 60; attempt++) {
+      const result = await this.#ask((server) => server.getTransaction(sent.hash));
+      if (result.status === 'SUCCESS') {
+        const { ledger } = result;
+        return { hash: sent.hash, ledger, value: decode(result.returnValue), cost };
+      }
+      if (result.status === 'FAILED') {
+        const error = explain('the transaction failed', result.diagnosticEventsXdr);
+        throw Object.assign(error, { hash: sent.hash, ledger: result.ledger });
+      }
+      await wait(1000);
+    }
+    throw new NetworkTrouble(`no news of transaction ${sent.hash}`);
+  }
+
+  async send(keypair, operation) {
+    return this.deliver(await this.prepare(keypair, operation));
+  }
+
+  /** Installs the contract and returns its address. */
+  async deploy(keypair, wasm) {
+    const installed = await this.send(keypair, Operation.uploadContractWasm({ wasm }));
+    const created = await this.send(keypair, Operation.createCustomContract({
+      address: Address.fromString(keypair.publicKey()),
+      wasmHash: hash(wasm),
+      salt: crypto.getRandomValues(new Uint8Array(32)),
+    }));
+    return { address: created.value, installed, created };
+  }
+
+  /** The SHA-256 of the code a contract runs, as the network stores it. */
+  async codeOf(contract) {
+    return hex(hash(await this.#ask((server) => server.getContractWasmByContractId(contract))));
+  }
+
+  /** Balance of an account in a token, in the smallest unit. */
+  async balance(token, owner) {
+    const call = new Contract(token).call('balance', Address.fromString(owner).toScVal());
+    return (await this.view(call, owner)).value;
+  }
+}
+
+function decode(value) {
+  return value === undefined ? undefined : scValToNative(value);
+}
+
+function costOf(simulation) {
+  const resources = simulation.transactionData.build().resources;
+  return { instructions: Number(resources.instructions), fee: BigInt(simulation.minResourceFee) };
+}
+
+export const hex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+export const fromHex = (text) => Uint8Array.from(text.match(/../g) ?? [], (pair) => parseInt(pair, 16));
+/** The name of a program: the SHA-256 of its file. */
+export const nameOf = (file) => hex(hash(file));
+export const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
+
+const u32 = (value) => nativeToScVal(value, { type: 'u32' });
+const u64 = (value) => nativeToScVal(BigInt(value), { type: 'u64' });
+const bytes = (value) => nativeToScVal(typeof value === 'string' ? fromHex(value) : value, { type: 'bytes' });
+const address = (value) => Address.fromString(value).toScVal();
+/** Same fields as `Terms` in crates/contract/src/types.rs. */
+const TERMS = {
+  client: 'address', author: 'address', token: 'address', amount: 'i128', hunter_share: 'u32',
+  original: 'bytes', rewrite: 'bytes', max_steps: 'u32', claim_until: 'u32', reveal_delay: 'u32',
+  about: 'string',
+};
+
+/** One deployed Faux Jumeaux contract. Every method that changes something takes the keypair that pays. */
+export class FauxJumeaux {
+  #contract;
+
+  constructor(contractId, chain = new Chain()) {
+    this.id = contractId;
+    this.chain = chain;
+    this.#contract = new Contract(contractId);
+  }
+
+  #send(keypair, method, ...args) {
+    return this.chain.send(keypair, this.#contract.call(method, ...args));
+  }
+
+  async #view(source, method, ...args) {
+    return this.chain.view(this.#contract.call(method, ...args), source);
+  }
+
+  publish(keypair, program) {
+    return this.#send(keypair, 'publish', bytes(program));
+  }
+
+  async hasProgram(source, name) {
+    return (await this.#view(source, 'has_program', bytes(name))).value;
+  }
+
+  /** What the contract would rule, for free. */
+  async duel(source, original, rewrite, input, maxSteps = 1_100_000) {
+    const { value, cost } =
+      await this.#view(source, 'duel', bytes(original), bytes(rewrite), bytes(input), u32(maxSteps));
+    return { report: readReport(value), cost };
+  }
+
+  async pact(source, id) {
+    const { terms, status } = (await this.#view(source, 'pact', u64(id))).value;
+    return { ...terms, original: hex(terms.original), rewrite: hex(terms.rewrite), status: status[0] };
+  }
+
+  async credit(source, token, owner) {
+    return (await this.#view(source, 'credit', address(token), address(owner))).value;
+  }
+
+  propose(keypair, terms) {
+    const type = Object.fromEntries(Object.entries(TERMS).map(([field, kind]) => [field, ['symbol', kind]]));
+    const plain = Object.fromEntries(Object.keys(TERMS).map((field) => {
+      if (terms[field] === undefined) throw new Error(`the terms need "${field}"`);
+      const isHash = TERMS[field] === 'bytes' && typeof terms[field] === 'string';
+      return [field, isHash ? fromHex(terms[field]) : terms[field]];
+    }));
+    return this.#send(keypair, 'propose', nativeToScVal(plain, { type }));
+  }
+
+  accept(keypair, id) {
+    return this.#send(keypair, 'accept', u64(id));
+  }
+
+  cancel(keypair, id) {
+    return this.#send(keypair, 'cancel', u64(id));
+  }
+
+  /** What to announce before showing `input`. Must match `commitment` in crates/contract/src/claims.rs. */
+  commitment(id, hunter, salt, input) {
+    const number = new Uint8Array(8);
+    new DataView(number.buffer).setBigUint64(0, BigInt(id));
+    const parts = [
+      new TextEncoder().encode('faux-jumeaux/claim/1'),
+      address(this.id).toXDR(), number, address(hunter).toXDR(), salt, hash(input),
+    ];
+    return hash(Uint8Array.from(parts.flatMap((part) => [...part])));
+  }
+
+  commit(keypair, id, commitment) {
+    return this.#send(keypair, 'commit', u64(id), bytes(commitment));
+  }
+
+  revealOperation(id, hunter, salt, input) {
+    return this.#contract.call('reveal', u64(id), address(hunter), bytes(salt), bytes(input));
+  }
+
+  async reveal(keypair, id, hunter, salt, input) {
+    const { value, ...result } = await this.chain.send(keypair, this.revealOperation(id, hunter, salt, input));
+    return { ...result, report: readReport(value) };
+  }
+
+  release(keypair, id) {
+    return this.#send(keypair, 'release', u64(id));
+  }
+
+  withdraw(keypair, token, to) {
+    return this.#send(keypair, 'withdraw', address(token), address(keypair.publicKey()), address(to));
+  }
+
+  keepAlive(keypair, id, ledgers) {
+    return this.#send(keypair, 'keep_alive', u64(id), u32(ledgers));
+  }
+}
+
+function readReport(report) {
+  const answer = ({ steps, exit_code, output_len, output }) =>
+    ({ steps, exitCode: exit_code, outputLength: output_len, output: hex(output) });
+  return {
+    verdict: report.verdict[0],
+    difference: report.difference,
+    input: hex(report.input),
+    original: answer(report.original),
+    rewrite: answer(report.rewrite),
+    firstDifference: report.first_difference ?? null,
+  };
+}
