@@ -17,6 +17,8 @@ export const TESTNET = {
 export const XLM = Asset.native().contractId(TESTNET.passphrase);
 /** Units in one XLM or one USDC. */
 export const ONE = 10_000_000n;
+/** Steps both programs may use together in one transaction, as in crates/contract/src/lib.rs. */
+export const STEPS_PER_TRANSACTION = 1_100_000;
 /** Seconds between two ledgers. */
 export const LEDGER_SECONDS = 5;
 
@@ -47,6 +49,12 @@ export const ERRORS = {
   34: ['RevealTooLate', 'The time to reveal this claim has passed.'],
   35: ['InputTooLong', 'The input is too long.'],
   36: ['NeedsTrial', 'This duel does not fit in one transaction: open a trial.'],
+  40: ['TrialNotFound', 'There is no trial with this number.'],
+  41: ['TrialOver', 'This trial already has its ruling.'],
+  42: ['TrialExpired', 'This trial did not end in time. Commit the claim again to open a new one.'],
+  43: ['DifferenceFound', 'A claim that comes first already proved a difference.'],
+  44: ['NothingToSettle', 'No difference is waiting to be paid for.'],
+  45: ['TooEarlyToSettle', 'An earlier trial may still succeed.'],
   50: ['NothingToWithdraw', 'Nothing is waiting for this account.'],
 };
 
@@ -64,10 +72,19 @@ export class NetworkTrouble extends Error {
   name = 'NetworkTrouble';
 }
 
+/** The call is correct, but asks for more than the network allows in one transaction. */
+export class TooMuch extends Error {
+  name = 'TooMuch';
+}
+
+/** What the network allows in one transaction. */
+const LIMITS = { instructions: 400_000_000, writeBytes: 132_096, writes: 200, entries: 400 };
+
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 /** Turns a failed call into an error with a name, using its diagnostic events. */
 function explain(text, events = []) {
+  if (/Error\(Budget, ExceededLimit\)/.test(text)) return new TooMuch('this needs more than one transaction');
   const errors = events.map((entry) => entry.event.body.v0)
     .filter(({ topics }) => topics[0]?.type === 'scvSymbol' && scValToNative(topics[0]) === 'error')
     .map(({ topics, data }) => ({ code: topics[1]?.error?.contractCode, story: [scValToNative(data)].flat()[0] }));
@@ -169,9 +186,13 @@ export class Chain {
   async prepare(keypair, operation) {
     const draft = await this.#build(keypair.publicKey(), operation);
     const simulation = await this.#simulate(draft);
+    const cost = costOf(simulation);
+    for (const [resource, limit] of Object.entries(LIMITS)) {
+      if (cost[resource] > limit) throw new TooMuch(`${resource}: ${cost[resource]}, and the limit is ${limit}`);
+    }
     const transaction = assembleTransaction(draft, simulation).build();
     transaction.sign(keypair);
-    return { transaction, cost: costOf(simulation) };
+    return { transaction, cost };
   }
 
   /** Sends a signed transaction and waits for its result. */
@@ -227,8 +248,12 @@ function decode(value) {
 }
 
 function costOf(simulation) {
-  const resources = simulation.transactionData.build().resources;
-  return { instructions: Number(resources.instructions), fee: BigInt(simulation.minResourceFee) };
+  const { instructions, writeBytes, footprint } = simulation.transactionData.build().resources;
+  const [reads, writes] = [footprint.readOnly.length, footprint.readWrite.length];
+  return {
+    instructions: Number(instructions), writeBytes: Number(writeBytes), writes, entries: reads + writes,
+    fee: BigInt(simulation.minResourceFee),
+  };
 }
 
 export const hex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -245,7 +270,7 @@ const address = (value) => Address.fromString(value).toScVal();
 const TERMS = {
   client: 'address', author: 'address', token: 'address', amount: 'i128', hunter_share: 'u32',
   original: 'bytes', rewrite: 'bytes', max_steps: 'u32', claim_until: 'u32', reveal_delay: 'u32',
-  about: 'string',
+  trial_window: 'u32', about: 'string',
 };
 
 /** One deployed Faux Jumeaux contract. Every method that changes something takes the keypair that pays. */
@@ -282,8 +307,8 @@ export class FauxJumeaux {
   }
 
   async pact(source, id) {
-    const { terms, status } = (await this.#view(source, 'pact', u64(id))).value;
-    return { ...terms, original: hex(terms.original), rewrite: hex(terms.rewrite), status: status[0] };
+    const { terms, status: [status, winner], trials } = (await this.#view(source, 'pact', u64(id))).value;
+    return { ...terms, original: hex(terms.original), rewrite: hex(terms.rewrite), status, winner, trials };
   }
 
   async credit(source, token, owner) {
@@ -332,6 +357,83 @@ export class FauxJumeaux {
     return { ...result, report: readReport(value) };
   }
 
+  /** Opens a trial, for an input one transaction cannot judge. The value is its number. */
+  openTrial(keypair, id, salt, input) {
+    return this.#send(keypair, 'trial_open', u64(id), address(keypair.publicKey()), bytes(salt), bytes(input));
+  }
+
+  async stepTrial(keypair, id, trial, steps) {
+    const { value, ...result } = await this.#send(keypair, 'trial_step', u64(id), u32(trial), u32(steps));
+    return { ...result, trial: readTrial(value) };
+  }
+
+  async trial(source, id, trial) {
+    return readTrial((await this.#view(source, 'trial', u64(id), u32(trial))).value);
+  }
+
+  settle(keypair, id) {
+    return this.#send(keypair, 'settle', u64(id));
+  }
+
+  /**
+   * Claims from beginning to end: commits, waits, reveals, and goes through a trial if one transaction
+   * is not enough. `onProgress` gets `{ stage, ... }` before and after each transaction.
+   */
+  async claim(keypair, id, input, { delay, onProgress = () => {} } = {}) {
+    const hunter = keypair.publicKey();
+    const wanted = delay ?? (await this.pact(hunter, id)).reveal_delay;
+    const announce = async () => {
+      const salt = randomBytes();
+      onProgress({ stage: 'committing' });
+      const committed = await this.commit(keypair, id, this.commitment(id, hunter, salt, input));
+      onProgress({ stage: 'committed', ...committed });
+      await this.chain.waitForLedger(committed.ledger + wanted, (now) =>
+        onProgress({ stage: 'waiting', left: Math.max(0, committed.ledger + wanted - now) }));
+      return salt;
+    };
+
+    const salt = await announce();
+    try {
+      onProgress({ stage: 'revealing' });
+      const revealed = await this.#patiently(() => this.reveal(keypair, id, hunter, salt, input));
+      onProgress({ stage: 'ruled', ...revealed });
+      return revealed;
+    } catch (error) {
+      if (error.reason !== 'NeedsTrial' && !(error instanceof TooMuch)) throw error;
+    }
+
+    onProgress({ stage: 'opening' });
+    const opened = await this.openTrial(keypair, id, salt, input);
+    onProgress({ stage: 'opened', ...opened, trial: opened.value });
+    let steps = STEPS_PER_TRANSACTION;
+    for (;;) {
+      try {
+        const { trial, ...result } = await this.stepTrial(keypair, id, opened.value, steps);
+        if (trial.report) {
+          onProgress({ stage: 'ruled', ...result, report: trial.report });
+          return { ...result, report: trial.report, trial: opened.value };
+        }
+        onProgress({ stage: 'advanced', ...result, side: trial.side, steps: trial.steps });
+      } catch (error) {
+        // Some programs cost more per step than others: cut smaller.
+        if (!(error instanceof TooMuch) || steps < 1000) throw error;
+        steps = Math.floor(steps / 2);
+      }
+    }
+  }
+
+  /** Servers may still be one ledger behind the one that said it was time. */
+  async #patiently(call) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await call();
+      } catch (error) {
+        if (error.reason !== 'RevealTooEarly' || attempt === 5) throw error;
+        await wait(2000);
+      }
+    }
+  }
+
   release(keypair, id) {
     return this.#send(keypair, 'release', u64(id));
   }
@@ -345,9 +447,18 @@ export class FauxJumeaux {
   }
 }
 
+const answer = ({ steps, exit_code, output_len, output }) =>
+  ({ steps, exitCode: exit_code, outputLength: output_len, output: hex(output) });
+
+/** `side` says which program is running, and `steps` how far it is, unless there is a `report`. */
+function readTrial({ hunter, input, expires, waits_until, stage: [stage, ...rest] }) {
+  const trial = { hunter, input: hex(input), expires, waitsUntil: waits_until };
+  if (stage === 'Ruled') return { ...trial, report: readReport(rest[0]) };
+  if (stage === 'Rewrite') return { ...trial, side: 1, original: answer(rest[0]), steps: rest[1] };
+  return { ...trial, side: 0, steps: rest[0] };
+}
+
 function readReport(report) {
-  const answer = ({ steps, exit_code, output_len, output }) =>
-    ({ steps, exitCode: exit_code, outputLength: output_len, output: hex(output) });
   return {
     verdict: report.verdict[0],
     difference: report.difference,

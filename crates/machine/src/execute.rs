@@ -44,6 +44,13 @@ pub struct State {
     pub output_len: u32,
 }
 
+impl State {
+    /// Meaningful after [`Stop::Exit`].
+    pub fn exit_code(&self) -> u32 {
+        self.registers[A0]
+    }
+}
+
 /// One program, running on one input.
 pub struct Machine<'m> {
     memory: &'m mut Memory,

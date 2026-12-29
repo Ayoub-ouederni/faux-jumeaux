@@ -1,6 +1,8 @@
 //! Programs: published once, known by the SHA-256 of their file, never changed.
 
-use faux_jumeaux_machine::{duel, first_difference, Image, Limits, Machine, Memory, HEADER_LEN};
+use faux_jumeaux_machine::{
+    duel, first_difference, Image, Limits, Machine, Memory, State, Verdict, HEADER_LEN,
+};
 use soroban_sdk::{Bytes, BytesN, Env};
 
 use crate::arena::{with_arena, Arena};
@@ -84,20 +86,28 @@ pub fn compare(
             verdict: verdict.into(),
             difference: verdict.is_difference(),
             input: env.crypto().sha256(input).into(),
-            original: answer(env, &original),
-            rewrite: answer(env, &rewrite),
-            first_difference: first_difference(original.output(), rewrite.output())
-                .map(|position| position as u32),
+            original: answer(env, &original.state(), original.output()),
+            rewrite: answer(env, &rewrite.state(), rewrite.output()),
+            first_difference: locate(verdict, original.output(), rewrite.output()),
         })
     })
 }
 
-pub fn answer(env: &Env, machine: &Machine) -> Answer {
-    let output = Bytes::from_slice(env, machine.output());
+/// What a program answered, from its final state and its whole output.
+pub fn answer(env: &Env, state: &State, output: &[u8]) -> Answer {
+    let output = Bytes::from_slice(env, output);
     Answer {
-        steps: machine.steps(),
-        exit_code: machine.exit_code(),
+        steps: state.steps,
+        exit_code: state.exit_code(),
         output_len: output.len(),
         output: env.crypto().sha256(&output).into(),
     }
+}
+
+/// Position of the first output byte that differs, for the verdicts where that means something.
+pub fn locate(verdict: Verdict, original: &[u8], rewrite: &[u8]) -> Option<u32> {
+    if verdict != Verdict::DifferentOutput {
+        return None;
+    }
+    first_difference(original, rewrite).map(|position| position as u32)
 }

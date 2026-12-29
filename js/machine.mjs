@@ -12,7 +12,7 @@ export const STOPS = [
 const DIFFERENCES = new Set(['DifferentOutput', 'RewriteCrashed', 'RewriteTooSlow']);
 const DOES_NOT_FIT = 255;
 
-/** Steps both programs may use together in one transaction: `STEPS_PER_TRANSACTION` in the contract. */
+/** Steps both programs may use together in one transaction, as in crates/contract/src/lib.rs. */
 export const STEPS_PER_TRANSACTION = 1_100_000;
 export const MAX_INPUT = 60_000;
 

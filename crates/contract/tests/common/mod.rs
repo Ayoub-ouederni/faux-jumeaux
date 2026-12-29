@@ -11,6 +11,8 @@ pub const AMOUNT: i128 = 1_000_0000000;
 pub const HUNTER_SHARE: u32 = 6_000;
 pub const DEADLINE: u32 = 1_000;
 pub const DELAY: u32 = 2;
+pub const MAX_STEPS: u32 = 50_000_000;
+pub const WINDOW: u32 = 1_000;
 
 /// Everything a test needs: a contract, a funded client, an author, a hunter and a token.
 pub struct World {
@@ -68,9 +70,10 @@ impl World {
             hunter_share: HUNTER_SHARE,
             original: self.publish(original),
             rewrite: self.publish(rewrite),
-            max_steps: 50_000_000,
+            max_steps: MAX_STEPS,
             claim_until: DEADLINE,
             reveal_delay: DELAY,
+            trial_window: WINDOW,
             about: String::from_str(&self.env, "test"),
         }
     }
@@ -166,17 +169,23 @@ pub mod asm {
 }
 
 pub fn program(code: &[u32]) -> Vec<u8> {
+    program_with_data(code, &[])
+}
+
+/// The data goes to address `DATA`.
+pub fn program_with_data(code: &[u32], data: &[u8]) -> Vec<u8> {
     let mut file = MAGIC.to_vec();
-    for word in [code.len() as u32 * 4, DATA, 0] {
+    for word in [code.len() as u32 * 4, DATA, data.len() as u32] {
         file.extend(word.to_le_bytes());
     }
     assert_eq!(file.len(), HEADER_LEN);
     file.extend(code.iter().flat_map(|word| word.to_le_bytes()));
+    file.extend(data);
     file
 }
 
 /// Where the test programs keep the byte they read.
-const DATA: u32 = 0x1000;
+pub const DATA: u32 = 0x1000;
 
 /// Reads one byte of input into memory, then runs `body` with that byte in `t0`; then writes the
 /// byte found in memory and exits with code 0. Without a body, it is a one-byte echo.

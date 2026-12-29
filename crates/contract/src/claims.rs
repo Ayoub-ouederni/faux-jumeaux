@@ -2,8 +2,8 @@
 
 use soroban_sdk::{xdr::ToXdr, Address, Bytes, BytesN, Env};
 
-use crate::events::{ClaimCommitted, ClaimRuled};
-use crate::types::{Key, Pact, Report};
+use crate::events::{ClaimCommitted, ClaimRuled, WinnerWaits};
+use crate::types::{Key, Pact, Report, Status, Winner};
 use crate::{pacts, programs, Error, COMMITMENT_DOMAIN, COMMITMENT_LIFE, MAX_INPUT};
 
 /// The commitment for a claim:
@@ -37,7 +37,7 @@ pub fn commit(env: &Env, id: u64, commitment: BytesN<32>) -> Result<(), Error> {
 }
 
 /// Checks that this very claim was committed, long enough ago, and uses the commitment up.
-fn open_claim(
+pub fn use_commitment(
     env: &Env,
     id: u64,
     pact: &Pact,
@@ -70,13 +70,59 @@ pub fn reveal(
     input: Bytes,
 ) -> Result<Report, Error> {
     let pact = pacts::load_open(env, id)?;
-    open_claim(env, id, &pact, &hunter, &salt, &input)?;
+    use_commitment(env, id, &pact, &hunter, &salt, &input)?;
     let terms = &pact.terms;
     let report =
         programs::compare(env, &terms.original, &terms.rewrite, &input, terms.max_steps)?;
-    ClaimRuled { pact: id, hunter: hunter.clone(), report: report.clone() }.publish(env);
-    if report.difference {
-        pacts::pay_hunter(env, id, pact, &hunter);
-    }
+    // Comes after every trial opened so far.
+    let turn = pact.trials.opened + 1;
+    let waits_until = pact.trials.running_until(env.ledger().sequence());
+    conclude(env, id, pact, hunter, turn, waits_until, report.clone());
     Ok(report)
+}
+
+/// Records a ruling and, if there is a difference, pays for it or puts the hunter in the queue.
+pub fn conclude(
+    env: &Env,
+    id: u64,
+    mut pact: Pact,
+    hunter: Address,
+    turn: u32,
+    waits_until: u32,
+    report: Report,
+) {
+    let difference = report.difference;
+    ClaimRuled { pact: id, hunter: hunter.clone(), report }.publish(env);
+    if difference {
+        pact.status = Status::Found(Winner { hunter, turn, waits_until });
+    }
+    match pact.status.clone() {
+        // The ruling of one trial can also be what an other winner was waiting for.
+        Status::Found(winner) if can_settle(env, &pact, &winner) => {
+            pacts::pay_hunter(env, id, pact, &winner.hunter);
+        }
+        Status::Found(Winner { hunter, waits_until, .. }) if difference => {
+            WinnerWaits { pact: id, hunter, waits_until }.publish(env);
+            pacts::save(env, id, &pact);
+        }
+        _ => pacts::save(env, id, &pact),
+    }
+}
+
+/// Is it certain that no trial opened before the winner's can still succeed?
+fn can_settle(env: &Env, pact: &Pact, winner: &Winner) -> bool {
+    pact.trials.running == 0 || env.ledger().sequence() > winner.waits_until
+}
+
+/// Pays a winner who had to wait.
+pub fn settle(env: &Env, id: u64) -> Result<(), Error> {
+    let pact = pacts::load_unpaid(env, id)?;
+    let Status::Found(winner) = pact.status.clone() else {
+        return Err(Error::NothingToSettle);
+    };
+    if !can_settle(env, &pact, &winner) {
+        return Err(Error::TooEarlyToSettle);
+    }
+    pacts::pay_hunter(env, id, pact, &winner.hunter);
+    Ok(())
 }

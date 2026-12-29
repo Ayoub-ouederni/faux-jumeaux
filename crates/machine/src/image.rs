@@ -10,7 +10,7 @@
 //! Numbers are little-endian. A program is known by the SHA-256 of the whole file, so
 //! `sha256sum program.fj` prints the name it has on the chain.
 
-use crate::{MAX_CODE, MIN_STACK, RAM_SIZE};
+use crate::{MAX_CODE, MIN_STACK, PAGE_SIZE, RAM_SIZE};
 
 pub const MAGIC: [u8; 4] = *b"FJ01";
 pub const HEADER_LEN: usize = 16;
@@ -59,6 +59,13 @@ impl Image {
             return Err(BadImage::Length);
         }
         Ok(image)
+    }
+
+    /// Is this page all zeroes when the program starts?
+    pub fn is_blank(&self, page: usize) -> bool {
+        let (start, end) = (page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+        let data_end = self.data_addr() + self.data_len();
+        start >= self.code_len() && (end <= self.data_addr() || start >= data_end)
     }
 
     pub fn code_len(&self) -> usize {

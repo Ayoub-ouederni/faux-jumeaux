@@ -3,7 +3,7 @@
 mod common;
 
 use common::{built, input, World, DELAY};
-use faux_jumeaux::{Verdict, STEPS_PER_TRANSACTION};
+use faux_jumeaux::{Stage, Verdict, STEPS_PER_TRANSACTION};
 
 /// Limit of the network for one transaction.
 const NETWORK_LIMIT: u64 = 400_000_000;
@@ -114,4 +114,38 @@ fn a_whole_claim_fits_in_a_transaction() {
     let used = world.env.cost_estimate().resources();
     println!("{used:?}");
     assert!((used.instructions as u64) < NETWORK_LIMIT * 9 / 10);
+}
+
+/// A 320x200 picture, 2.6 times too large for one transaction, step by step within the real limits.
+#[test]
+fn a_large_picture_fits_in_a_trial() {
+    let world = World::compiled();
+    let pact = world.open(&built("gif-original"), &built("gif-published"));
+    let bytes = input("porsche.gif");
+    world.commit(pact, &world.hunter, &bytes);
+    world.wait(DELAY);
+    let trial = world.contract.trial_open(&pact, &world.hunter, &world.salt(), &world.bytes(&bytes));
+    print_resources(&world, "open");
+    loop {
+        let stage = world.contract.trial_step(&pact, &trial, &STEPS_PER_TRANSACTION).stage;
+        print_resources(&world, "step");
+        if let Stage::Ruled(report) = stage {
+            println!("{report:?}");
+            assert_eq!(report.verdict, Verdict::Same);
+            break;
+        }
+    }
+}
+
+fn print_resources(world: &World, what: &str) {
+    let used = world.env.cost_estimate().resources();
+    println!(
+        "{what}: {:.1} M instructions, {:.1} MB, {} entries read, {} written, {} bytes written, fee {:.4} XLM",
+        used.instructions as f64 / 1e6,
+        used.mem_bytes as f64 / 1e6,
+        used.memory_read_entries + used.disk_read_entries,
+        used.write_entries,
+        used.write_bytes,
+        world.env.cost_estimate().fee().total as f64 / 1e7,
+    );
 }

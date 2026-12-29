@@ -3,9 +3,10 @@
 use soroban_sdk::{token::TokenClient, Address, Env};
 
 use crate::events::{Paid, PactAccepted, PactCancelled, PactProposed, PactReleased};
-use crate::types::{Key, Pact, Status, Terms};
+use crate::types::{Key, Pact, Status, Terms, Trials};
 use crate::{
-    programs, Error, BASIS_POINTS, DAY, MAX_PACT_LIFE, MAX_STEP_LIMIT, REVEAL_GRACE,
+    programs, Error, BASIS_POINTS, DAY, MAX_PACT_LIFE, MAX_STEP_LIMIT, MAX_TRIAL_WINDOW,
+    MIN_TRIAL_WINDOW, REVEAL_GRACE, TRIAL_LEDGERS_PER_MILLION_STEPS,
 };
 
 pub fn load(env: &Env, id: u64) -> Result<Pact, Error> {
@@ -16,11 +17,20 @@ pub fn save(env: &Env, id: u64, pact: &Pact) {
     env.storage().persistent().set(&Key::Pact(id), pact);
 }
 
-/// Loads a pact that is open for claims, or says exactly why it is not.
+/// Loads a pact that still takes new claims, or says exactly why it does not.
 pub fn load_open(env: &Env, id: u64) -> Result<Pact, Error> {
+    let pact = load_unpaid(env, id)?;
+    match pact.status {
+        Status::Found(_) => Err(Error::DifferenceFound),
+        _ => Ok(pact),
+    }
+}
+
+/// Loads a pact whose money has not gone anywhere yet, or says exactly why it is not one.
+pub fn load_unpaid(env: &Env, id: u64) -> Result<Pact, Error> {
     let pact = load(env, id)?;
     match pact.status {
-        Status::Open => Ok(pact),
+        Status::Open | Status::Found(_) => Ok(pact),
         Status::Proposed => Err(Error::PactNotAccepted),
         Status::Paid => Err(Error::AlreadyPaid),
         Status::Released => Err(Error::AlreadyReleased),
@@ -34,7 +44,7 @@ fn load_proposed(env: &Env, id: u64) -> Result<Pact, Error> {
     match pact.status {
         Status::Proposed => Ok(pact),
         Status::Cancelled => Err(Error::PactCancelled),
-        Status::Open | Status::Paid | Status::Released => Err(Error::PactAlreadyAccepted),
+        Status::Open | Status::Found(_) | Status::Paid | Status::Released => Err(Error::PactAlreadyAccepted),
     }
 }
 
@@ -60,6 +70,12 @@ fn check(env: &Env, terms: &Terms) -> Result<(), Error> {
     }
     if terms.max_steps == 0 || terms.max_steps > MAX_STEP_LIMIT {
         return Err(Error::BadStepLimit);
+    }
+    // Long enough for the longest duel these terms allow.
+    let needed =
+        MIN_TRIAL_WINDOW + terms.max_steps.div_ceil(1_000_000) * TRIAL_LEDGERS_PER_MILLION_STEPS;
+    if terms.trial_window < needed || terms.trial_window > MAX_TRIAL_WINDOW {
+        return Err(Error::BadTrialWindow);
     }
     if terms.original == terms.rewrite {
         return Err(Error::SameProgram);
@@ -92,8 +108,8 @@ pub fn propose(env: &Env, terms: Terms) -> Result<u64, Error> {
         amount: terms.amount,
     }
     .publish(env);
-    let life = reveal_until(&terms) - env.ledger().sequence() + DAY;
-    save(env, id, &Pact { terms, status: Status::Proposed });
+    let life = reveal_until(&terms) + terms.trial_window - env.ledger().sequence() + DAY;
+    save(env, id, &Pact { terms, status: Status::Proposed, trials: Trials::NONE });
     keep_alive(env, id, life)?;
     Ok(id)
 }
@@ -130,7 +146,8 @@ pub fn pay_hunter(env: &Env, id: u64, mut pact: Pact, hunter: &Address) {
 /// Nobody found a difference in time: the author gets everything.
 pub fn release(env: &Env, id: u64) -> Result<(), Error> {
     let mut pact = load_open(env, id)?;
-    if env.ledger().sequence() <= reveal_until(&pact.terms) {
+    let now = env.ledger().sequence();
+    if now <= reveal_until(&pact.terms) || pact.trials.running_until(now) != 0 {
         return Err(Error::TooEarlyToRelease);
     }
     pact.status = Status::Released;

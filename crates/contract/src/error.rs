@@ -24,7 +24,7 @@ pub enum Error {
     BadRevealDelay = 13,
     /// The step limit is zero or too large.
     BadStepLimit = 14,
-    /// The trial window is too short or too long.
+    /// The trial window is too short for the step limit, or longer than a week.
     BadTrialWindow = 15,
     /// Original and rewrite are the same program.
     SameProgram = 16,
@@ -61,6 +61,19 @@ pub enum Error {
     InputTooLong = 35,
     /// The duel does not fit in one transaction: open a trial, which spreads it over several.
     NeedsTrial = 36,
+
+    // Trials
+    TrialNotFound = 40,
+    /// This trial already has its ruling.
+    TrialOver = 41,
+    /// This trial did not end in time. Commit the claim again to open a new one.
+    TrialExpired = 42,
+    /// A difference was already proven by a claim that comes first.
+    DifferenceFound = 43,
+    /// No difference is waiting to be paid for.
+    NothingToSettle = 44,
+    /// An earlier trial may still succeed.
+    TooEarlyToSettle = 45,
 
     /// Nothing is waiting for this account.
     NothingToWithdraw = 50,

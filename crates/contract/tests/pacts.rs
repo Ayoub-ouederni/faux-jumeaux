@@ -94,6 +94,10 @@ fn bad_terms_are_refused_by_name() {
     case(Error::BadRevealDelay, &|t| t.reveal_delay = u32::MAX);
     case(Error::BadStepLimit, &|t| t.max_steps = 0);
     case(Error::BadStepLimit, &|t| t.max_steps = u32::MAX);
+    case(Error::BadTrialWindow, &|t| t.trial_window = 0);
+    // Too short for 50 million steps.
+    case(Error::BadTrialWindow, &|t| t.trial_window = 600);
+    case(Error::BadTrialWindow, &|t| t.trial_window = u32::MAX);
     case(Error::SameProgram, &|t| t.rewrite = t.original.clone());
     case(Error::ProgramNotFound, &|t| t.rewrite = BytesN::from_array(&t.rewrite.env().clone(), &[0; 32]));
     for (terms, error) in cases {

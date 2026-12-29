@@ -16,11 +16,12 @@ mod error;
 mod events;
 mod pacts;
 mod programs;
+mod trials;
 mod types;
 
 pub use error::Error;
 pub use faux_jumeaux_machine::{MAX_INPUT, MAX_PROGRAM};
-pub use types::{Answer, Pact, Report, Status, Terms, Verdict};
+pub use types::{Answer, Pact, Report, Stage, Status, Terms, Trial, Trials, Verdict, Winner};
 
 use soroban_sdk::{contract, contractimpl, Address, Bytes, BytesN, Env};
 
@@ -36,6 +37,12 @@ pub const MAX_PACT_LIFE: u32 = 366 * DAY;
 pub const REVEAL_GRACE: u32 = 120;
 /// Ledgers a commitment is kept, after its reveal delay.
 pub const COMMITMENT_LIFE: u32 = DAY;
+/// Shortest `trial_window`, for a step limit close to zero.
+pub const MIN_TRIAL_WINDOW: u32 = 120;
+pub const MAX_TRIAL_WINDOW: u32 = 7 * DAY;
+/// A million steps of the original may mean four more of the rewrite: five transactions, one per
+/// ledger. This is twice that.
+pub const TRIAL_LEDGERS_PER_MILLION_STEPS: u32 = 10;
 /// First bytes of what a commitment hashes, so that it can mean nothing else.
 pub const COMMITMENT_DOMAIN: &[u8] = b"faux-jumeaux/claim/1";
 
@@ -97,6 +104,29 @@ impl FauxJumeaux {
         claims::reveal(&env, pact, hunter, salt, input)
     }
 
+    /// Opens a trial for a committed input that needs more than one transaction. Returns its number.
+    pub fn trial_open(
+        env: Env,
+        pact: u64,
+        hunter: Address,
+        salt: BytesN<32>,
+        input: Bytes,
+    ) -> Result<u32, Error> {
+        trials::open(&env, pact, hunter, salt, input)
+    }
+
+    /// Runs a trial for at most about `steps` more steps: as many as fit in one transaction, which
+    /// depends on the programs. Where a trial is cut never changes its verdict. The last step rules
+    /// and, if no earlier trial can still succeed, pays.
+    pub fn trial_step(env: Env, pact: u64, trial: u32, steps: u32) -> Result<Trial, Error> {
+        trials::advance(&env, pact, trial, steps)
+    }
+
+    /// Pays a hunter who had to wait for earlier trials to end.
+    pub fn settle(env: Env, pact: u64) -> Result<(), Error> {
+        claims::settle(&env, pact)
+    }
+
     /// Pays the author of the rewrite, once nobody can claim any more.
     pub fn release(env: Env, pact: u64) -> Result<(), Error> {
         pacts::release(&env, pact)
@@ -114,6 +144,10 @@ impl FauxJumeaux {
 
     pub fn pact(env: Env, pact: u64) -> Result<Pact, Error> {
         pacts::load(&env, pact)
+    }
+
+    pub fn trial(env: Env, pact: u64, trial: u32) -> Result<Trial, Error> {
+        trials::load(&env, pact, trial)
     }
 
     pub fn has_program(env: Env, program: BytesN<32>) -> bool {
