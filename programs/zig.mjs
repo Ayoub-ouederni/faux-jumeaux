@@ -25,6 +25,8 @@ const FLAGS = [
   '-target', 'riscv32-freestanding-none', '-mcpu=generic_rv32+m', '-O2',
   '-ffreestanding', '-fno-builtin', '-fno-sanitize=undefined', '-w',
   '-ffunction-sections', '-fdata-sections', '-nostdlib', '-Wl,--gc-sections',
+  // Division of 64-bit numbers and floating point, which the machine has no instructions for.
+  '--rtlib=compiler-rt',
   '-T', join(RUNTIME, 'link.ld'),
 ];
 
@@ -64,11 +66,15 @@ export function compile(zig, { sources, include = [], flags = [], runtime = true
       [
         'cc', ...FLAGS, ...(runtime ? [`-I${join(RUNTIME, 'include')}`, `-I${RUNTIME}`] : []),
         ...include.map((folder) => `-I${folder}`), ...flags,
-        ...(runtime ? [join(RUNTIME, 'runtime.c')] : []), ...sources, '-o', elf,
+        ...(runtime ? [join(RUNTIME, 'runtime.c'), join(RUNTIME, 'libc.c')] : []), ...sources, '-o', elf,
       ],
       { stdio: 'inherit', env: { ...process.env, ZIG_GLOBAL_CACHE_DIR: cache, ZIG_LOCAL_CACHE_DIR: cache } },
     );
     return packElf(readFileSync(elf));
+  } catch (error) {
+    // The compiler has already said what is wrong.
+    if (error.status) throw new Error(`the compiler refused ${sources.join(', ')}`);
+    throw error;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

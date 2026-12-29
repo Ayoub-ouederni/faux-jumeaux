@@ -63,6 +63,10 @@ function* programs(zig) {
   })) {
     yield [`cheat-${name}`, compile(zig, { sources: [join(HERE, 'cheats/cheat.c')], flags: [flag] })];
   }
+  for (const version of ['original', 'rewrite']) {
+    const sources = ['adapter.c', `${version}.c`].map((file) => join(ROOT, 'template', file));
+    yield [`template-${version}`, compile(zig, { sources })];
+  }
   for (const suite of ['rv32ui', 'rv32um']) {
     for (const file of readdirSync(join(RISCV_TESTS, suite)).filter((f) => f.endsWith('.S')).sort()) {
       const program = compile(zig, {
