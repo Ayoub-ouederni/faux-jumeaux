@@ -220,6 +220,8 @@
 node fj.mjs build template/adapter.c template/rewrite.c -o rewrite.fj
 node fj.mjs hunt original.fj rewrite.fj "1h30m15s"
 node fj.mjs open original.fj rewrite.fj --amount 100</pre>
+        <p class="note">To look after pacts without looking at them: <code>node fj.mjs watch</code> hunts in every open pact,
+          claims what it finds, and contests the lies of others.</p>
       </section>
     </main>
 

@@ -40,6 +40,7 @@ npm run test:page        # the page like a visitor, on the test network, in thre
 | `js/lineup.mjs`, `js/makers.mjs` | The ten rewrites of cJSON, the two pairs that hold, and what makes their inputs | |
 | `js/cheats.mjs` | The twelve cheats, used by the page, its test and `tools/evidence.mjs` | |
 | `programs` | Sources and `.fj` files. `runtime/` is the small C library given to programs | `node programs/build.mjs --update`, then deploy |
+| `tools/portraits.mjs` | Takes the pictures of `docs/` on the real page | |
 | `web` | The page. Plain modules, no build step | |
 | `fj.mjs`, `cli` | The command line | |
 

@@ -80,6 +80,8 @@ We asked another question: do they still read JSON the same way? The pact counts
 are one answer, and invalid UTF-8 and `\u0000` are left out. Even so, each of the ten parts from cJSON on some text: 4 to 81 texts
 made at random were enough to find the first one.
 
+![Ten gentlemen with bowler hats and numbers, one for each rewrite of cJSON. Those who answer something else than the original have stepped forward; under each one, the text that gave it away.](docs/lineup.jpg)
+
 | Text | cJSON | One of the rewrites |
 |---|---|---|
 | `"中"` | `"中"` | `"ä¸­"` |
@@ -177,6 +179,8 @@ the time the pact gives, the finder is paid.
 There is no long exchange between accuser and accused: one honest checker, one slice, one answer. For this to be safe,
 every slice must fit in a transaction, whatever the program does. We made them as expensive as we could, and the dearest
 took 359 of the 400 million instructions allowed, on the test network ([`dearest.rs`](crates/contract/tests/dearest.rs)).
+
+![The last picture of a film, decoded twice. In C, a bar hides the eyes of the second gentleman, as ordered. In Rust, it hides those of the first one too. 28 of the 80 pictures differ, after more than a billion steps.](docs/film.jpg)
 
 **The hunter.** It damages examples at random, keeps every input that makes either program run code it had not run before,
 and damages those in turn. Big fuzzers work that way too. `node tools/hunters.mjs` measures what this brings on the ten

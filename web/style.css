@@ -138,7 +138,7 @@ pre {
   font: 0.9375rem/1.55 var(--typed);
 }
 
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 16px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
 .choice { display: flex; }
 .choice button, .hunt, .file-field, .ad-button {
   padding: 6px 12px 7px;
