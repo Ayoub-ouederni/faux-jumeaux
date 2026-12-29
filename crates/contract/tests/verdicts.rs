@@ -150,7 +150,7 @@ fn an_original_longer_than_agreed_gives_no_verdict() {
     let world = World::new();
     let mut terms = world.terms(&echo_but_on_42(&[jump(0)]), &echo());
     terms.max_steps = 10_000;
-    let pact = world.contract.propose(&terms);
+    let pact = world.propose(&terms);
     world.contract.accept(&pact);
     world.commit(pact, &world.hunter, &[42]);
     world.wait(DELAY);

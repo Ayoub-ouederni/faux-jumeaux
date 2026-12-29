@@ -71,9 +71,12 @@ impl FauxJumeaux {
         programs::compare(&env, &original, &rewrite, &input, max_steps)
     }
 
-    /// The client proposes a pact and hands over the amount held back. Returns the pact's number.
-    pub fn propose(env: Env, terms: Terms) -> Result<u64, Error> {
-        pacts::propose(&env, terms)
+    /// The client proposes a pact and hands over the amount held back.
+    ///
+    /// The client also chooses the number of the pact, any one that is free. A counter would force all
+    /// the pacts of the world to be made one after the other.
+    pub fn propose(env: Env, pact: u64, terms: Terms) -> Result<(), Error> {
+        pacts::propose(&env, pact, terms)
     }
 
     /// The author of the rewrite agrees with the terms and both programs. Claims can start.

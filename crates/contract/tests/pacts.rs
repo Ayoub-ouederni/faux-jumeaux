@@ -40,7 +40,7 @@ fn the_author_is_paid_when_nobody_finds_anything() {
 #[test]
 fn the_client_can_cancel_until_the_author_accepts() {
     let world = World::new();
-    let pact = world.contract.propose(&world.terms(&echo(), &wrong_on_42()));
+    let pact = world.propose(&world.terms(&echo(), &wrong_on_42()));
     let early = refused!(world.contract.try_commit(&pact, &BytesN::from_array(&world.env, &[1; 32])));
     assert_eq!(early, Error::PactNotAccepted);
     world.contract.cancel(&pact);
@@ -55,20 +55,34 @@ fn the_client_can_cancel_until_the_author_accepts() {
 }
 
 #[test]
+fn a_number_serves_only_once() {
+    let world = World::new();
+    let terms = world.terms(&echo(), &wrong_on_42());
+    let first = world.propose(&terms);
+    assert_eq!(refused!(world.contract.try_propose(&first, &terms)), Error::NumberTaken);
+    world.contract.cancel(&first);
+    assert_eq!(refused!(world.contract.try_propose(&first, &terms)), Error::NumberTaken);
+    world.contract.propose(&u64::MAX, &terms);
+    assert_eq!(world.contract.pact(&u64::MAX).status, Status::Proposed);
+    // Two were paid for, and one was cancelled.
+    assert_eq!(world.balances(), [9 * AMOUNT, 0, 0, AMOUNT]);
+}
+
+#[test]
 fn only_the_right_people_can_sign() {
     let world = World::new();
     let terms = world.terms(&echo(), &wrong_on_42());
-    let pact = world.contract.propose(&terms);
+    let pact = world.propose(&terms);
     world.contract.accept(&pact);
     assert_eq!(world.env.auths()[0].0, world.author);
-    let pact = world.contract.propose(&terms);
+    let pact = world.propose(&terms);
     world.contract.cancel(&pact);
     assert_eq!(world.env.auths()[0].0, world.client);
 
     // Without any signature, nothing moves.
-    let pact = world.contract.propose(&terms);
+    let pact = world.propose(&terms);
     world.env.set_auths(&[]);
-    assert!(world.contract.try_propose(&terms).is_err());
+    assert!(world.contract.try_propose(&99, &terms).is_err());
     assert!(world.contract.try_accept(&pact).is_err());
     assert!(world.contract.try_cancel(&pact).is_err());
 }
@@ -101,7 +115,7 @@ fn bad_terms_are_refused_by_name() {
     case(Error::SameProgram, &|t| t.rewrite = t.original.clone());
     case(Error::ProgramNotFound, &|t| t.rewrite = BytesN::from_array(&t.rewrite.env().clone(), &[0; 32]));
     for (terms, error) in cases {
-        assert_eq!(refused!(world.contract.try_propose(&terms)), error);
+        assert_eq!(refused!(world.contract.try_propose(&99, &terms)), error);
     }
     assert_eq!(world.balances(), [10 * AMOUNT, 0, 0, 0]);
 }
@@ -229,7 +243,7 @@ fn a_claim_made_at_the_last_moment_can_still_be_revealed() {
     world.env.ledger().set_sequence_number(DEADLINE + DELAY + REVEAL_GRACE);
     assert!(world.contract.reveal(&pact, &world.hunter, &world.salt(), &world.bytes(&[42])).difference);
 
-    let pact = world.contract.propose(&faux_jumeaux::Terms {
+    let pact = world.propose(&faux_jumeaux::Terms {
         claim_until: world.env.ledger().sequence() + 10,
         ..world.terms(&echo(), &wrong_on_42())
     });

@@ -202,8 +202,7 @@ pub enum Side {
 pub enum Key {
     /// A program, under the SHA-256 of its file.
     Program(BytesN<32>),
-    /// Number of pacts so far.
-    PactCount,
+    /// By number.
     Pact(u64),
     /// The ledger at which a commitment was made, by pact.
     Commitment(u64, BytesN<32>),

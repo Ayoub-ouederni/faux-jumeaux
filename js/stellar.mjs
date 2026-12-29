@@ -1,7 +1,7 @@
 // Talks to the Faux Jumeaux contract. Works in a browser and in Node.
 import {
-  Address, Asset, Contract, Keypair, Networks, Operation, Server, StrKey, TransactionBuilder,
-  assembleTransaction, hash, nativeToScVal, scValToNative,
+  Address, Asset, Contract, Keypair, Networks, Operation, Server, SorobanDataBuilder, StrKey,
+  TransactionBuilder, assembleTransaction, hash, nativeToScVal, scValToNative,
 } from './vendor/stellar-sdk.mjs';
 
 export { Address, Keypair, StrKey };
@@ -35,6 +35,7 @@ export const ERRORS = {
   15: ['BadTrialWindow', 'The trial window is too short or too long.'],
   16: ['SameProgram', 'The original and the rewrite are the same program.'],
   17: ['TokenTookAFee', 'The token delivered less than the amount asked.'],
+  18: ['NumberTaken', 'Another pact has this number: choose a different one.'],
   20: ['PactNotFound', 'There is no pact with this number.'],
   21: ['PactNotAccepted', 'The author of the rewrite has not accepted this pact yet.'],
   22: ['PactAlreadyAccepted', 'This pact was accepted: it can no longer be cancelled or accepted again.'],
@@ -93,12 +94,16 @@ function explain(text, events = []) {
   const last = errors.at(-1);
   if (last?.code !== undefined && String(last.story).startsWith('escalating Ok(')) return new Refused(last.code);
   const reason = typeof errors[0]?.story === 'string' ? errors[0].story : text;
-  return Object.assign(new Error(reason), { name: 'CallFailed', details: text });
+  // The state changed between the simulation and the execution: somebody else was faster.
+  const outrun = /outside of the footprint/.test(reason);
+  return Object.assign(new Error(reason), { name: 'CallFailed', details: text, outrun });
 }
 
 /** A Stellar network, seen through its RPC servers. */
 export class Chain {
   #servers;
+  /** The last transaction of each account: an account sends them one after the other. */
+  #queues = new Map();
 
   constructor(network = TESTNET) {
     this.network = network;
@@ -195,11 +200,38 @@ export class Chain {
     return { transaction, cost };
   }
 
+  /** The entries and the resources a call needs, as the simulation sees them now. */
+  async outline(source, operation) {
+    return this.#simulate(await this.#build(source, operation));
+  }
+
+  /**
+   * Sends a call the contract is going to refuse, so that the refusal is on the ledger for all to see.
+   * A refused call has no simulation, so what it needs comes from the `outline` of one that is accepted
+   * and touches the same entries.
+   */
+  insist(keypair, operation, outline) {
+    return this.#inTurn(keypair, async () => {
+      const draft = await this.#build(keypair.publicKey(), operation);
+      const transaction = assembleTransaction(draft, {
+        ...outline,
+        // The two calls are not quite the same: some margin. What is not used is given back.
+        minResourceFee: String(3n * BigInt(outline.minResourceFee)),
+        transactionData: new SorobanDataBuilder(outline.transactionData.build())
+          .setResourceFee(3n * BigInt(outline.minResourceFee)),
+      }).build();
+      transaction.sign(keypair);
+      return this.deliver({ transaction, cost: costOf(outline) });
+    });
+  }
+
   /** Sends a signed transaction and waits for its result. */
   async deliver({ transaction, cost }) {
     const sent = await this.#ask((server) => server.sendTransaction(transaction));
     if (sent.status === 'ERROR' || sent.status === 'TRY_AGAIN_LATER') {
-      throw Object.assign(new NetworkTrouble(`the network refused the transaction (${sent.status})`), { sent });
+      const why = sent.errorResult?.result?.type ?? sent.status;
+      // Nothing was done: the same call can be prepared again.
+      throw Object.assign(new NetworkTrouble(`the network refused the transaction (${why})`), { sent, outrun: true });
     }
     for (let attempt = 0; attempt < 60; attempt++) {
       const result = await this.#ask((server) => server.getTransaction(sent.hash));
@@ -216,8 +248,27 @@ export class Chain {
     throw new NetworkTrouble(`no news of transaction ${sent.hash}`);
   }
 
-  async send(keypair, operation) {
-    return this.deliver(await this.prepare(keypair, operation));
+  send(keypair, operation) {
+    return this.#inTurn(keypair, () => this.#sendNow(keypair, operation));
+  }
+
+  #inTurn(keypair, work) {
+    const address = keypair.publicKey();
+    const done = (this.#queues.get(address) ?? Promise.resolve()).then(work);
+    this.#queues.set(address, done.catch(() => {}));
+    return done;
+  }
+
+  /** Prepares again when somebody else was faster, for example to open the next trial of a pact. */
+  async #sendNow(keypair, operation) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.deliver(await this.prepare(keypair, operation));
+      } catch (error) {
+        if (!error.outrun || attempt === 5) throw error;
+        await wait(500 + Math.random() * 3000);
+      }
+    }
   }
 
   /** Installs the contract and returns its address. */
@@ -262,6 +313,7 @@ export const fromHex = (text) => Uint8Array.from(text.match(/../g) ?? [], (pair)
 export const nameOf = (file) => hex(hash(file));
 export const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 
+const revealed = (id, hunter, salt, input) => [u64(id), address(hunter), bytes(salt), bytes(input)];
 const u32 = (value) => nativeToScVal(value, { type: 'u32' });
 const u64 = (value) => nativeToScVal(BigInt(value), { type: 'u64' });
 const bytes = (value) => nativeToScVal(typeof value === 'string' ? fromHex(value) : value, { type: 'bytes' });
@@ -306,6 +358,13 @@ export class FauxJumeaux {
     return { report: readReport(value), cost };
   }
 
+  /** The same, in a transaction, so that anybody can see the answer of the contract. */
+  async duelOnLedger(keypair, original, rewrite, input, maxSteps = 1_100_000) {
+    const { value, ...result } =
+      await this.#send(keypair, 'duel', bytes(original), bytes(rewrite), bytes(input), u32(maxSteps));
+    return { ...result, report: readReport(value) };
+  }
+
   async pact(source, id) {
     const { terms, status: [status, winner], trials } = (await this.#view(source, 'pact', u64(id))).value;
     return { ...terms, original: hex(terms.original), rewrite: hex(terms.rewrite), status, winner, trials };
@@ -315,14 +374,22 @@ export class FauxJumeaux {
     return (await this.#view(source, 'credit', address(token), address(owner))).value;
   }
 
-  propose(keypair, terms) {
+  /** Proposes a pact under a number nobody uses yet. The value is this number. */
+  async propose(keypair, terms) {
     const type = Object.fromEntries(Object.entries(TERMS).map(([field, kind]) => [field, ['symbol', kind]]));
     const plain = Object.fromEntries(Object.keys(TERMS).map((field) => {
       if (terms[field] === undefined) throw new Error(`the terms need "${field}"`);
       const isHash = TERMS[field] === 'bytes' && typeof terms[field] === 'string';
       return [field, isHash ? fromHex(terms[field]) : terms[field]];
     }));
-    return this.#send(keypair, 'propose', nativeToScVal(plain, { type }));
+    for (;;) {
+      const [number] = crypto.getRandomValues(new Uint32Array(1));
+      try {
+        return { ...(await this.#send(keypair, 'propose', u64(number), nativeToScVal(plain, { type }))), value: BigInt(number) };
+      } catch (error) {
+        if (error.reason !== 'NumberTaken') throw error;
+      }
+    }
   }
 
   accept(keypair, id) {
@@ -348,13 +415,25 @@ export class FauxJumeaux {
     return this.#send(keypair, 'commit', u64(id), bytes(commitment));
   }
 
-  revealOperation(id, hunter, salt, input) {
-    return this.#contract.call('reveal', u64(id), address(hunter), bytes(salt), bytes(input));
+  async reveal(keypair, id, hunter, salt, input) {
+    const { value, ...result } = await this.#send(keypair, 'reveal', ...revealed(id, hunter, salt, input));
+    return { ...result, report: readReport(value) };
   }
 
-  async reveal(keypair, id, hunter, salt, input) {
-    const { value, ...result } = await this.chain.send(keypair, this.revealOperation(id, hunter, salt, input));
-    return { ...result, report: readReport(value) };
+  /** What `commit` needs. A reveal that is refused for its commitment needs the same. */
+  outlineOfCommit(source, id, commitment) {
+    return this.chain.outline(source, this.#contract.call('commit', u64(id), bytes(commitment)));
+  }
+
+  /** What a call about a pact needs when it goes no further than reading the pact. */
+  outlineOfPact(source, id) {
+    return this.chain.outline(source, this.#contract.call('keep_alive', u64(id), u32(1)));
+  }
+
+  /** Sends `commit`, `reveal`, `release` or `cancel` knowing that it will be refused. */
+  insist(keypair, outline, method, id, ...args) {
+    const rest = { commit: ([commitment]) => [bytes(commitment)], reveal: (all) => revealed(id, ...all).slice(1) }[method];
+    return this.chain.insist(keypair, this.#contract.call(method, u64(id), ...(rest?.(args) ?? [])), outline);
   }
 
   /** Opens a trial, for an input one transaction cannot judge. The value is its number. */

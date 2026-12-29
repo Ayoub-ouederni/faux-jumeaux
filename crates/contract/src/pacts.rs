@@ -86,9 +86,12 @@ fn check(env: &Env, terms: &Terms) -> Result<(), Error> {
     Ok(())
 }
 
-pub fn propose(env: &Env, terms: Terms) -> Result<u64, Error> {
+pub fn propose(env: &Env, id: u64, terms: Terms) -> Result<(), Error> {
     terms.client.require_auth();
     check(env, &terms)?;
+    if env.storage().persistent().has(&Key::Pact(id)) {
+        return Err(Error::NumberTaken);
+    }
 
     let token = TokenClient::new(env, &terms.token);
     let here = env.current_contract_address();
@@ -98,8 +101,6 @@ pub fn propose(env: &Env, terms: Terms) -> Result<u64, Error> {
         return Err(Error::TokenTookAFee);
     }
 
-    let id: u64 = env.storage().instance().get(&Key::PactCount).unwrap_or(0) + 1;
-    env.storage().instance().set(&Key::PactCount, &id);
     PactProposed {
         pact: id,
         client: terms.client.clone(),
@@ -110,8 +111,7 @@ pub fn propose(env: &Env, terms: Terms) -> Result<u64, Error> {
     .publish(env);
     let life = reveal_until(&terms) + terms.trial_window - env.ledger().sequence() + DAY;
     save(env, id, &Pact { terms, status: Status::Proposed, trials: Trials::NONE });
-    keep_alive(env, id, life)?;
-    Ok(id)
+    keep_alive(env, id, life)
 }
 
 pub fn accept(env: &Env, id: u64) -> Result<(), Error> {

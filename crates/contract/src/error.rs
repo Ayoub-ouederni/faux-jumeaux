@@ -30,6 +30,8 @@ pub enum Error {
     SameProgram = 16,
     /// The token delivered less than the amount asked.
     TokenTookAFee = 17,
+    /// Another pact has this number: choose a different one.
+    NumberTaken = 18,
 
     // Life of a pact
     PactNotFound = 20,

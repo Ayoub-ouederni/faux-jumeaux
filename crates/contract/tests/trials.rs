@@ -63,7 +63,7 @@ fn same_as_in_one_go(original: &[u8], rewrite: &[u8], input: &[u8], largest: u32
     world.env.cost_estimate().budget().reset_unlimited();
     let mut terms = world.terms(original, rewrite);
     terms.max_steps = 1_000_000;
-    let pact = world.contract.propose(&terms);
+    let pact = world.propose(&terms);
     world.contract.accept(&pact);
     let whole =
         world.contract.duel(&terms.original, &terms.rewrite, &world.bytes(input), &terms.max_steps);

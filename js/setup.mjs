@@ -7,7 +7,7 @@ export const PROGRAMS = [
   'drawing-original', 'drawing-published', 'drawing-fixed',
   'gif-original', 'gif-published', 'gif-fixed',
   'cheat-original', 'cheat-honest', 'cheat-forever', 'cheat-rewrites-itself', 'cheat-trespasser',
-  'cheat-glutton', 'cheat-dodger',
+  'cheat-glutton', 'cheat-dodger', 'template-original', 'template-rewrite',
 ];
 
 /**

@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+use std::cell::Cell;
+
 use faux_jumeaux::{FauxJumeaux, FauxJumeauxClient, Terms};
 use faux_jumeaux_machine::{call, HEADER_LEN, MAGIC};
 use soroban_sdk::testutils::{Address as _, Ledger as _};
@@ -22,6 +24,7 @@ pub struct World {
     pub client: Address,
     pub author: Address,
     pub hunter: Address,
+    pacts: Cell<u64>,
 }
 
 impl World {
@@ -54,6 +57,7 @@ impl World {
             contract,
             client,
             env,
+            pacts: Cell::new(0),
         }
     }
 
@@ -78,9 +82,16 @@ impl World {
         }
     }
 
+    /// Proposes a pact under the next number, and returns this number.
+    pub fn propose(&self, terms: &Terms) -> u64 {
+        self.pacts.set(self.pacts.get() + 1);
+        self.contract.propose(&self.pacts.get(), terms);
+        self.pacts.get()
+    }
+
     /// Proposes and accepts a pact.
     pub fn open(&self, original: &[u8], rewrite: &[u8]) -> u64 {
-        let id = self.contract.propose(&self.terms(original, rewrite));
+        let id = self.propose(&self.terms(original, rewrite));
         self.contract.accept(&id);
         id
     }

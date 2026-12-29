@@ -1,0 +1,118 @@
+{
+  "contract": "CDYNTLVKBPCBTKRHQPOKEU5AZG5KQXI5MTVXOCJPJSMZCA6JBZIJ4T4R",
+  "transactions": [
+    {
+      "what": "The client locks 100 XLM on \"giflib and its rewrite draw the same\"",
+      "shows": "propose",
+      "tx": "81d7474338dd45e8a34ef302eafbde0aa0cc7005be6d8ffa48ae6bf04a9b17ad",
+      "instructions": 1947973
+    },
+    {
+      "what": "The author of the rewrite accepts",
+      "shows": "accept",
+      "tx": "e9f81c1bcdf76ccc40e018eca8d93dc7784eb1c2af5766c001ab0fb24d089b2c",
+      "instructions": 1442561
+    },
+    {
+      "what": "Cheat: Copy somebody else’s claim",
+      "shows": "NoSuchCommitment",
+      "tx": "c26ac3d8b275af003f405c0a9c247f729f743142ef9a7d1ebac50a81f50fad4b"
+    },
+    {
+      "what": "Cheat: Open the envelope at once",
+      "shows": "RevealTooEarly",
+      "tx": "60f8e8a171ba85e4fcad346a8b97494e7e9b3c75b0a234afed6fbd7cbc857b4f"
+    },
+    {
+      "what": "A GIF of 100 by 100 pixels, decoded twice inside one transaction",
+      "shows": "Same",
+      "tx": "e541b0680b74cf19bae5a539eeb955c62cb0cc12b2b2182fcb3d9fe2dfadc007",
+      "instructions": 290324242
+    },
+    {
+      "what": "Cheat: Leave with the money (the author)",
+      "shows": "TooEarlyToRelease",
+      "tx": "7061b559feb6a84cbd628630a5ee29e8438902f805c8f3a1c2b4f7865f4a123a"
+    },
+    {
+      "what": "Cheat: Become another program",
+      "shows": "RewriteCrashed",
+      "tx": "b10b811d7fc25987b05a7c0208e6d5421c4c0be4e8e385ded25309d56142b835",
+      "instructions": 1772502
+    },
+    {
+      "what": "A rectangle inside the picture",
+      "shows": "Same",
+      "tx": "d81e18e97dc92ff31037c70cc74050bcf6e99982de1d653b87c885bc01314756",
+      "instructions": 4365728
+    },
+    {
+      "what": "Cheat: Send a giant",
+      "shows": "OriginalOutOfMemory",
+      "tx": "5c4bf8b5942166ec116f95f63e0bc2b651059e10a47a78a6c37dd5b1fd9f39a9",
+      "instructions": 16097029
+    },
+    {
+      "what": "Cheat: Claim a difference that is not there",
+      "shows": "Same",
+      "tx": "66c24ff6349a52b0f183516e760b8c42635a1a7ec1d5f217ef823fe93e9f0b48"
+    },
+    {
+      "what": "A rectangle that sticks out: 50 XLM to the hunter, 50 back to the client",
+      "shows": "DifferentOutput",
+      "tx": "967dbad6382325f897d141c00af5781977925be86c55741dd657460b002492a6",
+      "instructions": 4734882
+    },
+    {
+      "what": "Cheat: Be paid twice",
+      "shows": "AlreadyPaid",
+      "tx": "215e38f6eb89f634705302d63bcebd41c380e740e87fc7062416014ca13f2ba0"
+    },
+    {
+      "what": "Cheat: Never answer",
+      "shows": "RewriteTooSlow",
+      "tx": "108cbbd357f08f04dc92fab9e9a694a1f02eb530565ab4c1316a27d7b236d54c",
+      "instructions": 6504995
+    },
+    {
+      "what": "Cheat: Use a claim made for another pact",
+      "shows": "NoSuchCommitment",
+      "tx": "dbbf8be9bc2291f7c36e856e115970eb7ab099891f49a4a13f1e649a1f2b1ea1"
+    },
+    {
+      "what": "Cheat: Say it does not count",
+      "shows": "RewriteCrashed",
+      "tx": "edc41365f7dd243f618be7f6b4fd5235a3f80082df61f908faebee392df21af6",
+      "instructions": 1811065
+    },
+    {
+      "what": "Cheat: Take the money back (the client)",
+      "shows": "PactAlreadyAccepted",
+      "tx": "a2d9176ba7f70b2c52686933f2f309344d9d8420347130e498509361c279925c"
+    },
+    {
+      "what": "Cheat: Look over the wall",
+      "shows": "RewriteCrashed",
+      "tx": "0699c0ffaacee909b1a6f35c39e555f40452ec8ca16235e1d1d391a3b2911999",
+      "instructions": 1772516
+    },
+    {
+      "what": "The same rectangle against the corrected rewrite",
+      "shows": "Same",
+      "tx": "43f56e6bee62bfdd2d55ae5d2e79db5dabe2fb2bf9a0346515c8f5ece9652d20",
+      "instructions": 4549796
+    },
+    {
+      "what": "A GIF of 320 by 200 pixels, judged over 8 transactions; this is the last",
+      "shows": "Same",
+      "tx": "b350f23a661e6a365a2242d4181af726da810b841262443b0f7babf8fdc37b3e",
+      "instructions": 67945144
+    },
+    {
+      "what": "A GIF with a strange version number",
+      "shows": "DifferentOutput",
+      "tx": "80d216a64dbda74752e69284c9da57ac7e3891d269edd4981d90acfc07c848f2",
+      "instructions": 20381943
+    }
+  ]
+}
