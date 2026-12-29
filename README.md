@@ -134,7 +134,8 @@ network. Judging the rectangle cost 0.002 XLM in fees, the 100 × 100 GIF 0.01 X
 |---|---|---|
 | `node check.mjs` | The 84 compiled programs match their hashes; the processor passes 50 of the 51 official RISC-V tests (the last one rewrites its own code, which is forbidden here); the film takes its billion steps; the contract online is the one in this folder and rules as this computer does; the transactions above succeeded or failed as we say, and their inputs, judged again, give the same verdicts and the same fingerprints | Node, 20 seconds |
 | `npm test` | The machine, the hunter and the network code | Node |
-| `cargo test` | 77 tests of the contract and the processor: every verdict, every refusal, money in equals money out, random programs against a second processor | Rust 1.101.0 |
+| `cargo test` | 81 tests of the contract and the processor: every verdict, every refusal, money in equals money out after thousands of random calls, random programs against a second processor | Rust 1.101.0 |
+| `node tests/sail.mjs` | The processor does what [the official model of RISC-V](https://github.com/riscv/sail-riscv) does, on our programs and on thousands of random ones | Rust, three minutes, downloads Zig and the model |
 | `node tools/hunters.mjs` | What our hunter finds, and how fast | Node, two minutes |
 | `node tools/build.mjs` | The contract and the page's processor are rebuilt from source, byte for byte | Rust, Stellar CLI 30.1.0 |
 | `node tests/native.mjs 1000` | giflib, cJSON, jsmn and picohttpparser on the simulated processor answer like the same sources compiled for your computer, on 1,000 inputs each | Node, downloads Zig |
@@ -224,7 +225,8 @@ and [caught a liar](https://stellar.expert/explorer/testnet/tx/bfa4e452b7e5aa5f9
 
 ## Limits, and what is not finished
 
-- **Test network only.** The money is test money, and the contract has not been audited.
+- **Test network only.** The money is test money, and nobody outside the project has audited the contract. What we checked
+  ourselves, and how, is in [SECURITY.md](SECURITY.md).
 - **In the demo you play the finder.** The page plays the client and the author, with accounts it throws away.
 - **Small, pure programs.** Parsers, decoders, checksums, formatters: up to 65,000 bytes compiled, 60,000 bytes of input,
   no files, clock, network or threads. Floating point is emulated, and slow.

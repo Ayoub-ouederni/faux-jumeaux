@@ -18,6 +18,7 @@ contract and programs are in the repository.
 npm test                 # the machine, the hunter, the network code. Seconds, no network
 node check.mjs           # compiled files, official RISC-V tests, the contract online, its transactions. Network
 cargo test               # the contract and the machine. Rust 1.101.0. Uses js/contract.wasm: rebuild it if you changed the contract
+node tests/sail.mjs      # the machine against the official RISC-V model. Rust, three minutes
 npm ci && npx playwright install chromium webkit
 npm run test:page        # the page like a visitor, on the test network, in three minutes. ENGINE=webkit for Safari's
 ```
@@ -32,6 +33,8 @@ npm run test:page        # the page like a visitor, on the test network, in thre
 | `js/stellar.mjs` | Everything about the network: accounts, transactions, retries, the names of the refusals | |
 | `js/machine.mjs`, `js/hunter.mjs` | Duels and the search for differences, on this computer | |
 | `cli/watch.mjs` | `node fj.mjs watch`: guards pacts by itself | |
+| `crates/contract/tests/storms.rs` | Random calls, honest and dishonest; the money must add up after each | a new call of the contract belongs there too |
+| `tests/sail` | The referee that runs our programs on the official model | |
 | `tools/hunters.mjs` | Measures the hunter against one that learns nothing | the numbers in the README |
 | `js/liar.mjs` | A hunter who lies in a long claim, for the page, the tests and `tools/evidence.mjs` | |
 | `js/lineup.mjs`, `js/makers.mjs` | The ten rewrites of cJSON, the two pairs that hold, and what makes their inputs | |
@@ -53,7 +56,7 @@ the story again and updates the identifiers in the README (`node tools/evidence.
 - **A slice that costs more than a transaction would make a lie safe.** After any change to the machine, run
   `cargo test --test dearest -- --include-ignored --nocapture`: it looks for the most expensive slices there are.
 - **Where a long run is cut is part of the rules.** `slice.rs` cuts at the same steps for everybody. Change one constant and
-  no claim made before can be checked any more.
+  no claim made before can be checked any more. A test in `crates/machine/tests/slices.rs` holds the fingerprints still.
 - **Exceeding the budget cannot be caught.** It cancels the transaction. That is why every run has a limit of steps, and
   why `NeedsTrial` exists.
 - **A refused claim is a successful transaction** that records its report. Errors are for calls that break the rules.

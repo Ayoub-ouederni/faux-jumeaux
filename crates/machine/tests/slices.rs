@@ -179,6 +179,28 @@ fn programs_that_wander_through_memory_are_cut_by_pages() {
     assert!(most > 3, "no program was cut more than {most} times");
 }
 
+/// Where a run is cut, and what its fingerprints are, is part of the rules: with another cut, nobody could check
+/// a claim made under the present ones. If this test fails, the contract must be deployed again and the pacts
+/// that are open must be left to the old one.
+#[test]
+fn the_cuts_and_the_fingerprints_never_change() {
+    let mut everything = vec![];
+    let mut add = |file: &[u8], input: &[u8]| {
+        let (run, tracer) = trace(file, input, usize::MAX);
+        everything.extend(run.list.concat());
+        everything.extend(tracer.ending().to_bytes());
+    };
+    add(&built("gif-published"), &input("porsche.gif"));
+    let mut random = Random::new(9);
+    for _ in 0..40 {
+        let file = wanderer(&mut random);
+        let input: Vec<u8> = (0..random.below(60_000)).map(|_| random.next() as u8).collect();
+        add(&file, &input);
+    }
+    let hash: String = Sha.sha256(&everything).iter().map(|byte| format!("{byte:02x}")).collect();
+    assert_eq!(hash, "8f4ac7fc1968e590a090401bff4efb53d524dee9c97b57b2f8517e910594f344");
+}
+
 #[test]
 fn a_slice_is_never_longer_than_one_transaction_can_bear() {
     // A call at every step, each one counted as twenty.
