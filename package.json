@@ -9,8 +9,9 @@
   "scripts": {
     "start": "node demo.mjs",
     "check": "node check.mjs",
-    "test": "node --test tests/",
-    "contract": "stellar contract build --package faux-jumeaux --optimize=false",
+    "test": "node --test 'tests/*.test.mjs'",
+    "test:native": "node tests/native.mjs",
+    "build": "node tools/build.mjs",
     "vendor": "esbuild js/vendor/stellar-sdk.entry.mjs --bundle --format=esm --minify --legal-comments=inline --platform=browser --target=es2022 --outfile=js/vendor/stellar-sdk.mjs"
   },
   "devDependencies": {

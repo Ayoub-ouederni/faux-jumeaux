@@ -48,7 +48,7 @@ export class Bench {
    * Says what the contract would rule on `input`. Fast: nothing is copied out.
    * @returns {string} one of VERDICTS, or 'NeedsTrial' if `totalSteps` is not enough to decide
    */
-  rule(input, { maxSteps = STEPS_PER_TRANSACTION, totalSteps = STEPS_PER_TRANSACTION } = {}) {
+  rule(input, { maxSteps = 10_000_000, totalSteps = STEPS_PER_TRANSACTION } = {}) {
     this.#setInput(input);
     const verdict = this.#x.duel(input.length, maxSteps, totalSteps);
     return verdict === DOES_NOT_FIT ? 'NeedsTrial' : VERDICTS[verdict];
