@@ -89,6 +89,37 @@ describe(`The page, in ${ENGINE}`, { concurrency: 10 }, () => {
     await leave();
   });
 
+  test('line-up: all ten give themselves away, and the contract pays for one', async () => {
+    const { tab, text, shot, claim, leave } = await visitor('lineup', 'lineup');
+    assert.equal(await tab.locator('.wall .is-out').count(), 0);
+    await tab.fill('.read-out', '1e400');
+    assert.equal(await text('.original-said'), 'null');
+    assert.equal(await tab.locator('.wall .is-out').count(), 3);
+    await shot('1-read-out');
+    await tab.click('#page-lineup .hunt');
+    await tab.waitForFunction(() => document.querySelector('#page-lineup .hunt-news').textContent.includes('all ten'), null, { timeout: MINUTES });
+    assert.equal(await tab.locator('.caught code').count(), 10);
+    await tab.click('.wall li:nth-child(9) button');
+    assert.match(await text('.coupon-against'), /^Number 9, Kimi/);
+    await shot('2-hunted');
+    assert.match(await claim(), /^Paid 50 XLM/);
+    await shot('3-paid');
+    await leave();
+  });
+
+  test('line-up: two real rewrites hold, on this computer and on the ledger', async () => {
+    const { tab, text, shot, claim, leave } = await visitor('real-twins', 'lineup');
+    for (const pair of [1, 2]) {
+      await tab.click(`.real-pair:nth-child(${pair}) .question`);
+      await tab.waitForFunction((nth) => /^\d+,\d{3} inputs/.test(document.querySelector(`.real-pair:nth-child(${nth}) .pair-news`).textContent), pair, { timeout: MINUTES });
+      await tab.click(`.real-pair:nth-child(${pair}) .question`);
+      assert.match(await text(`.real-pair:nth-child(${pair}) .pair-news`), /the same answer every time/);
+    }
+    assert.match(await claim(), /^Refused: identical/);
+    await shot('held');
+    await leave();
+  });
+
   test('pictures: the hunter finds a file, and the contract pays for it', async () => {
     const { tab, text, shot, claim, leave } = await visitor('hunter', 'pictures');
     await tab.click('#page-pictures .hunt');
@@ -167,7 +198,7 @@ describe(`The page, in ${ENGINE}`, { concurrency: 10 }, () => {
 
   test('on a telephone, nothing sticks out of the page', async () => {
     const { tab, shot, leave } = await visitor('telephone', 'drawings', { viewport: { width: 390, height: 844 }, hasTouch: true });
-    for (const page of ['drawings', 'pictures', 'cheats', 'yours']) {
+    for (const page of ['drawings', 'lineup', 'pictures', 'cheats', 'yours']) {
       await tab.click(`nav a[href="#${page}"]`);
       await tab.waitForTimeout(400);
       const { inside, outside } = await tab.evaluate(() => ({ inside: innerWidth, outside: document.documentElement.scrollWidth }));

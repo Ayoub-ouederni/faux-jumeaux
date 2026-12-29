@@ -9,6 +9,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
+import { LINEUP } from '../js/lineup.mjs';
 import { PROGRAMS, install, publishAll } from '../js/setup.mjs';
 import { Chain, FauxJumeaux, TESTNET, nameOf } from '../js/stellar.mjs';
 import { keypair } from './keys.mjs';
@@ -17,7 +18,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const RECORD = `${ROOT}deployments/testnet.json`;
 
 const wasm = readFileSync(`${ROOT}js/contract.wasm`);
-const programs = Object.fromEntries(PROGRAMS.map((name) => [name, readFileSync(`${ROOT}programs/built/${name}.fj`)]));
+const programs = Object.fromEntries([...PROGRAMS, ...LINEUP].map((name) => [name, readFileSync(`${ROOT}programs/built/${name}.fj`)]));
 const chain = new Chain();
 const deployer = keypair('faux-jumeaux-deployer');
 await chain.fund(deployer.publicKey());

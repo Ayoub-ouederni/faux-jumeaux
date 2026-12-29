@@ -1,7 +1,7 @@
 {
   "network": "testnet",
-  "contract": "CAJ7DGTLIMNJ66RFEDVSJYDTW6PPKSSTGFPVPXK64PLN445SPHCESOGI",
-  "wasm": "5f1164840bc5a015fc09f0cc183079f95501eeb18acccf784fb9517836cd5968",
+  "contract": "CDKLLNPYGRTRF2VSGLNCFPFCQAVQ5FIFT57JRCM2ELR6PKATSGE5ICTK",
+  "wasm": "be4b53ef8e77869684a102a42bfb3b9035fa7c6e47d32329fcb08b5184b27001",
   "programs": {
     "drawing-original": "aa97f664a81f154f2d38ccbcab549c892b6c63c79111d523df0217f1726c4aa0",
     "drawing-published": "b1448c1ff7f7cafc9f565879b1449ec407265ed92a63f3e576261be2d466a9dc",
@@ -17,6 +17,21 @@
     "cheat-glutton": "37cbfc64615ffa333f46fa25e7f927ce8c86959692a9b00f52ff3b4bddd5be99",
     "cheat-dodger": "6a342a673ea449a224908fde911ac5111d83e94c713c30da7fc6234b503ae587",
     "template-original": "4f412071121aeeedb262a1d5e7a28e98430e1b338d04a768a3658c9327ffecfa",
-    "template-rewrite": "e88482dc284f83165a524c14221193d78b5c83bb47d6e0bfe608d106e774248f"
+    "template-rewrite": "e88482dc284f83165a524c14221193d78b5c83bb47d6e0bfe608d106e774248f",
+    "json-original": "17acd742f638ee84f2722b56f2f519e447539fa2f105a81086880fd2b8e4daa8",
+    "json-manual": "a12b54de7c01e3ac22b2f75f4f7659c34e80911384e87a7f58ddc0ac6288f10c",
+    "json-claude": "4e4d3492d2b91a611f48368ea41c47a2030645a9cc5f4edf725ecbb898cebacf",
+    "json-codex": "e7b3ed919050302320bd1d19325a568cc61fcc8fe2f143d34a6332f68f95dba0",
+    "json-gemini": "ed80faa4a8940b3bbec79b2f6eceb4bcce863139e329f7c0fc9ce86f083940ed",
+    "json-qwen": "992cb36cda64a6fcfd514d9ae6c15e74f84b107df7c23106002d7e7712b3a405",
+    "json-kimi1": "a8d47e6c1fa64948579740f2856fcf0de75c44a7cbb6f053249cf44636fb2aaa",
+    "json-kimi2": "834203d9e843507bbaabe65f7dfe4540d03a0906b550a3ce514def46c1c17ecd",
+    "json-kimi3": "8fd162e39eee8d55dfc7093fa3815b0448838a9023e9c2e2d677c6a1309718ba",
+    "json-kimi4": "4ef3c50785fcd67cf43c1d9f0735001e42eb11e85e3598249ec3cac2c0dc292e",
+    "json-kimi5": "00c5a740d274ce4730987e26c73e9a26522e760695e6d5109f5d6f5b8e826077",
+    "tokens-original": "08567e0ea3b90c4de4e9e46420676c1ca031ad8dfc06fc8006bc45a8468529bd",
+    "tokens-port": "66549cd4d6e041c109911717938da2f844b7e92b8c439a65b5cdface41021de7",
+    "http-original": "c39987c57ff7bcfec5f838122b0e63f4b1a6f4e574497922e332981d6453873b",
+    "http-port": "183d56cb81b55c4c80859cdbb3f3d2c5eff9ac0f1713888a27f5624629c28249"
   }
 }

@@ -41,18 +41,21 @@ export class Coupon {
 
   /**
    * Fills the coupon in.
-   * @param {{ pair, input: Uint8Array, verdict: string, difference: boolean, large?: boolean }} claim
+   * @param {{ pair, input: Uint8Array, verdict: string, difference: boolean, large?: boolean, against?: string,
+   *   text?: string }} claim `against`: who the claim is about; `text`: the input, if people can read it
    */
   fill(claim) {
     this.#claim = claim;
     if (this.#busy) return;
-    const { input, verdict, difference, large } = claim;
+    const { input, verdict, difference, large, against, text } = claim;
     this.#root.dataset.state = difference ? 'promising' : 'plain';
     $('.coupon-verdict', this.#root).textContent = difference ? 'These two answers differ!'
       : verdict === 'Same' ? 'These two answers are identical.' : VERDICTS[verdict][1];
     $('.coupon-note', this.#root).hidden = !large;
+    $('.coupon-against', this.#root).hidden = !against;
+    $('.coupon-against', this.#root).textContent = against ?? '';
     const bytes = hex(input).match(/../g) ?? [];
-    $('.coupon-input', this.#root).textContent = bytes.length > 28 ? `${bytes.slice(0, 26).join(' ')} … ${count(bytes.length)} bytes` : bytes.join(' ');
+    $('.coupon-input', this.#root).textContent = text !== undefined ? text : bytes.length > 28 ? `${bytes.slice(0, 26).join(' ')} … ${count(bytes.length)} bytes` : bytes.join(' ');
     const button = $('.coupon-button', this.#root);
     button.disabled = false;
     button.textContent = difference ? 'Cut out and claim' : 'Claim anyway';

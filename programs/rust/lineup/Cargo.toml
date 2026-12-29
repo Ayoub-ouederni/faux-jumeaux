@@ -1,0 +1,46 @@
+# The rewrites of the line-up. One is built at a time: cargo build --features json-codex
+[package]
+name = "lineup"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[features]
+json-manual = ["dep:json-manual"]
+json-claude = ["dep:json-claude"]
+json-codex = ["dep:json-codex"]
+json-gemini = ["dep:json-gemini"]
+json-qwen = ["dep:json-qwen"]
+json-kimi1 = ["dep:json-kimi1"]
+json-kimi2 = ["dep:json-kimi2"]
+json-kimi3 = ["dep:json-kimi3"]
+json-kimi4 = ["dep:json-kimi4"]
+json-kimi5 = ["dep:json-kimi5"]
+tokens-port = ["dep:jsmn-rs"]
+http-port = ["dep:picohttpparser-rs"]
+
+[dependencies]
+json-manual = { optional = true, package = "cjson-safe-manual", path = "../../third_party/cjson-rust-porting-bdf7c3d/porting-manual" }
+json-claude = { optional = true, package = "cjson-safe-llm", path = "../../third_party/cjson-rust-porting-bdf7c3d/porting-claude" }
+json-codex = { optional = true, package = "cjson-safe-codex", path = "../../third_party/cjson-rust-porting-bdf7c3d/porting-codex" }
+json-gemini = { optional = true, package = "cjson-safe-gemini", path = "../../third_party/cjson-rust-porting-bdf7c3d/porting-gemini" }
+json-qwen = { optional = true, package = "cjson-safe-qwen", path = "../../third_party/cjson-rust-porting-bdf7c3d/porting-qwen" }
+json-kimi1 = { optional = true, package = "cjson-safe-kimi-run1", path = "../../third_party/cjson-rust-porting-bdf7c3d/porting-kimi/run1" }
+json-kimi2 = { optional = true, package = "cjson-safe-kimi-run2", path = "../../third_party/cjson-rust-porting-bdf7c3d/porting-kimi/run2" }
+json-kimi3 = { optional = true, package = "cjson-safe-kimi-run3", path = "../../third_party/cjson-rust-porting-bdf7c3d/porting-kimi/run3" }
+json-kimi4 = { optional = true, package = "cjson-safe-kimi-run4", path = "../../third_party/cjson-rust-porting-bdf7c3d/porting-kimi/run4" }
+json-kimi5 = { optional = true, package = "cjson-safe-kimi-run5", path = "../../third_party/cjson-rust-porting-bdf7c3d/porting-kimi/run5" }
+jsmn-rs = { optional = true, path = "../../third_party/jsmn-rs-85c1870" }
+picohttpparser-rs = { optional = true, path = "../../third_party/picohttpparser-rs-07deb3f" }
+
+# As small as possible: a program is at most 65,000 bytes.
+[profile.release]
+opt-level = "z"
+panic = "abort"
+lto = true
+codegen-units = 1
+
+[workspace]

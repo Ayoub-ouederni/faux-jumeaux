@@ -66,7 +66,7 @@ export function compile(zig, { sources, include = [], flags = [], runtime = true
       [
         'cc', ...FLAGS, ...(runtime ? [`-I${join(RUNTIME, 'include')}`, `-I${RUNTIME}`] : []),
         ...include.map((folder) => `-I${folder}`), ...flags,
-        ...(runtime ? [join(RUNTIME, 'runtime.c'), join(RUNTIME, 'libc.c')] : []), ...sources, '-o', elf,
+        ...(runtime ? ['runtime.c', 'libc.c', 'numbers.c'].map((file) => join(RUNTIME, file)) : []), ...sources, '-o', elf,
       ],
       { stdio: 'inherit', env: { ...process.env, ZIG_GLOBAL_CACHE_DIR: cache, ZIG_LOCAL_CACHE_DIR: cache } },
     );

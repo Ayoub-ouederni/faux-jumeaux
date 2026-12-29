@@ -1,135 +1,231 @@
 {
-  "contract": "CAJ7DGTLIMNJ66RFEDVSJYDTW6PPKSSTGFPVPXK64PLN445SPHCESOGI",
+  "contract": "CDKLLNPYGRTRF2VSGLNCFPFCQAVQ5FIFT57JRCM2ELR6PKATSGE5ICTK",
   "transactions": [
     {
       "what": "A GIF of 100 by 100 pixels, decoded by both programs inside one transaction",
       "shows": "Same",
-      "tx": "89e0944f3dfdf002d39e130698cb27f7500118f352af0d0cde020a96ade4b626",
+      "tx": "81019cfb329bc32166f0c96397cbf000f503a965248b1f7200386255dfc69ed0",
       "instructions": 290330463
     },
     {
       "what": "A GIF of 320 by 200 pixels, judged over several transactions; this is the last",
       "shows": "Same",
-      "tx": "ff9ea172a69084de700c13bc75dfab482545b4d30d219ed23098cfafbe970d84",
+      "tx": "2dd409d5428a932b7b043e4e21aaceb7799958cc3353e8ce1504398e6db358ae",
       "instructions": 67951457
     },
     {
       "what": "A GIF with a strange version number",
       "shows": "DifferentOutput",
-      "tx": "ed5232b2eb8359c5fec0fa2371fa12a030e774b89eb76eb81f552736ac6445ac",
+      "tx": "1fa6df9ca4979c9868ed365c505a360e1987961c61fbc467a14648b881379f78",
       "instructions": 20386497
     },
     {
       "what": "A pact in USDC: the client locks 10",
       "shows": "propose",
-      "tx": "9d5e345586dfea42bb2a51ead02efd6b2f8b2f2ab66149744ee8e6033bafbabf",
-      "instructions": 1981499
+      "tx": "faaa76621f10f8107b7315a2261c910dad924af87979f323e2533d6a2cb9be7e",
+      "instructions": 1976979
     },
     {
       "what": "A rectangle inside the picture",
       "shows": "Same",
-      "tx": "033835be8926cc5415939ea7a0e27f2492a13ae6d74fbe91e451b6c340e4dcbc",
+      "tx": "c85ef8e930ced23397ffa9478a84f6961f29cd65167d5d1f353d8bbedbc75180",
       "instructions": 4371950
     },
     {
       "what": "A rectangle that sticks out: 50 XLM to the hunter, 50 back to the client",
       "shows": "DifferentOutput",
-      "tx": "83e3e41e9f90e2267cfdd652548def215373be44cb50660c9c8bb42166eb55b4",
+      "tx": "ed8a191ae9dd84dbad220e9d64020a5c843f9dc32c522b2418e0e06c8d8ccc0d",
       "instructions": 4739437
     },
     {
       "what": "Cheat: Be paid twice",
       "shows": "AlreadyPaid",
-      "tx": "62a2f616f575f3cb8b654c1710b9b03a910276d7f95d513029b837618d5749d9"
+      "tx": "0340e546fda2978c78f90004727d6483b85866bd8192e918e20c69e16f91fea1"
     },
     {
       "what": "Cheat: Become another program",
       "shows": "RewriteCrashed",
-      "tx": "379d1347936ff6377427e3797d5f944b19aa0f2cf1287ae9010c6a882ada2b60",
+      "tx": "d72e0ef45e35b167d330991d919f6bfbc71dc112e94e80363a69979640b35029",
       "instructions": 1772643
     },
     {
       "what": "Cheat: Claim a difference that is not there",
       "shows": "Same",
-      "tx": "38b8a938bdaea1d079b1c31a2cfc57abf249b1ee18ad8b0b96a61f5d7a26dee1"
+      "tx": "cd023b52118d4c26819883491a7c53aa01270b71a0c81f4f1882a8b6bd8dfcb8"
     },
     {
       "what": "Cheat: Copy somebody else’s claim",
       "shows": "NoSuchCommitment",
-      "tx": "5584f69eadeeb989565cd45888d33aa42d39d5363c6b3a15866421dc63934335"
+      "tx": "f8c56dbb5d94992329a938bfb53601e127f5ab14c6444f62b36fc4ce1e7cb03c"
     },
     {
       "what": "Cheat: Leave with the money (the author)",
       "shows": "TooEarlyToRelease",
-      "tx": "a5044957a1520e01a26082478221eb3bb1ff226e009f7560a3e66e51752521f3"
+      "tx": "7f13d6ddc834ef601ba2c872479dc3aa7266492a27a6d044e5e907eeea60a519"
     },
     {
       "what": "Cheat: Look over the wall",
       "shows": "RewriteCrashed",
-      "tx": "92b347afe97e3ac0998bab0af81c86e8cdb16c6e2c89d799b902af68c31fb859",
+      "tx": "482c2e4902aeb1d53f0cf4dfe4df507529e8ff71ca895e01b0eb929a681c1942",
       "instructions": 1772658
     },
     {
       "what": "Cheat: Never answer",
       "shows": "RewriteTooSlow",
-      "tx": "3acd56962e302d2b15372357f62cb669c986aaf44637c82071b2221d783e35e5",
-      "instructions": 6505136
+      "tx": "1f4b918f4253c0937df4bc38855a7ca20fa7fcf49d217b15a934fbeb3e462ae0",
+      "instructions": 49186736
     },
     {
       "what": "Cheat: Open the envelope at once",
       "shows": "RevealTooEarly",
-      "tx": "449f1db5ec9843366d85e252ec83e00fe923414a0feed10db77ecdadfa390bb1"
+      "tx": "578dc0ad8da899f71e36435b3c135ee5abf7ce6c464d5e8bbf97259af7221670"
     },
     {
       "what": "Cheat: Say it does not count",
       "shows": "RewriteCrashed",
-      "tx": "d447f114c425d8de1c6a12dae5612b8f6f97eb0c8b945896e7dc21c9ce4f2c2f",
+      "tx": "d7b0d70012196770524b40851f372ccd7c74b6b6ca42c4ffc41332e89a0e82ca",
       "instructions": 1811206
     },
     {
       "what": "Cheat: Send a giant",
       "shows": "OriginalOutOfMemory",
-      "tx": "193d7c57a750e1b14660204265b796410793a0c5767fc3ee0d4389e92c5bdf83",
+      "tx": "3d115d8a52437a17838ceb9cd5c111f934880d201eb477caa2ae453326995f93",
       "instructions": 16097170
     },
     {
       "what": "Cheat: Take the money back (the client)",
       "shows": "PactAlreadyAccepted",
-      "tx": "4b3b7ea448b7635f573e50d9081b49a7e16138696f53b2d4b4ca24b9ef58167d"
+      "tx": "7d8971ef4d37a0d59d3b0061ca17eebdcbc4b7a6cb4529f28d1f40c713f0411d"
     },
     {
       "what": "Cheat: Use a claim made for another pact",
       "shows": "NoSuchCommitment",
-      "tx": "bd4e92005ba131dd0361b884d2e03a3ab1f12facdcf279a6706dd5c9f40281bc"
+      "tx": "82713ff522829ec81ff561eb11c9a3465778c0fbbbbdaa7f4770693b10330938"
+    },
+    {
+      "what": "Line-up: cJSON and the rewrite by Claude Opus 4.6, on 6710828571428571",
+      "shows": "DifferentOutput",
+      "tx": "0767d2fee5a80531bf0ae645f2ff508177b1dcaa4c3ebb2f0f2d30a6a99a9988",
+      "instructions": 40748141,
+      "program": "json-claude"
+    },
+    {
+      "what": "Line-up: cJSON and the rewrite by Gemini 3 Pro Preview, on 1e400",
+      "shows": "DifferentOutput",
+      "tx": "89e8f43ccf6ae47ab4515c7fdbed9f3b4a90d36c521d572b6aff2a0f8f65f9d2",
+      "instructions": 74847891,
+      "program": "json-gemini"
+    },
+    {
+      "what": "Line-up: cJSON and the rewrite by GPT-5.4, on \"\\u12\\\"\"",
+      "shows": "DifferentOutput",
+      "tx": "7ba2f6bbc7953ab3802ea79d31a30934415a55e90cdeda5ed1d24c0253a6122b",
+      "instructions": 12094673,
+      "program": "json-codex"
+    },
+    {
+      "what": "Line-up: cJSON and the rewrite by Kimi K2.7-Code, fifth try, on 01",
+      "shows": "DifferentOutput",
+      "tx": "f77a7248c7d4e5006ca11e52dc10148d76d3f8b5fa1b7f5c373cd8226d27e06d",
+      "instructions": 20581036,
+      "program": "json-kimi5"
+    },
+    {
+      "what": "Line-up: cJSON and the rewrite by Kimi K2.7-Code, first try, on \"中\"",
+      "shows": "DifferentOutput",
+      "tx": "ea274036f4019de69181e0f88395bb9288b7e435f66390e3ec7c10e390030f9a",
+      "instructions": 13466227,
+      "program": "json-kimi1"
+    },
+    {
+      "what": "Line-up: cJSON and the rewrite by Kimi K2.7-Code, fourth try, on \"é\"",
+      "shows": "DifferentOutput",
+      "tx": "9a67c94008e1a976990dd7e7a24e0aac6e7fec7cdc0948afdb95c63e556927e5",
+      "instructions": 12753911,
+      "program": "json-kimi4"
+    },
+    {
+      "what": "Line-up: cJSON and the rewrite by Kimi K2.7-Code, second try, on nulé",
+      "shows": "RewriteCrashed",
+      "tx": "fd34d8acc356f0f573dc691cb114e4485b8294eeb150de689db22ad0b98753aa",
+      "instructions": 8934558,
+      "program": "json-kimi2"
+    },
+    {
+      "what": "Line-up: cJSON and the rewrite by Kimi K2.7-Code, third try, on +1",
+      "shows": "DifferentOutput",
+      "tx": "87819897c54f982291b995d34a699c5e3b119c105b2facf677d811562f2cbe34",
+      "instructions": 16169348,
+      "program": "json-kimi3"
+    },
+    {
+      "what": "Line-up: cJSON and the rewrite by Marco Grassi, by hand, on 1e",
+      "shows": "DifferentOutput",
+      "tx": "83739c5ae40456287a6501a07f4b8252f85f2273abff38ada2b60c685841e658",
+      "instructions": 18338400,
+      "program": "json-manual"
+    },
+    {
+      "what": "Line-up: cJSON and the rewrite by Qwen3.5-27B, on {\"b\":1,\"a\":2,\"b\":3}",
+      "shows": "DifferentOutput",
+      "tx": "31c16f157150d51b3fb9557987fe0a231f81b81d71b9180740bd725c98d47ccf",
+      "instructions": 41142043,
+      "program": "json-qwen"
+    },
+    {
+      "what": "Line-up: jsmn and jsmn-rs, on an ordinary input",
+      "shows": "Same",
+      "tx": "a46866dbbf8050cd337f77f7fb6bd155d4a24e9f0e3e31067edfc3c059b04385",
+      "instructions": 9363038
+    },
+    {
+      "what": "Line-up: nobody separated jsmn and jsmn-rs in time, and the author gets the 100 XLM",
+      "shows": "release",
+      "tx": "230f13eb12aea413d28f454ce775fce99c16df7d623035b639c75b2b966f0446",
+      "instructions": 1663179,
+      "program": "tokens-port"
+    },
+    {
+      "what": "Line-up: nobody separated picohttpparser and picohttpparser-rs in time, and the author gets the 100 XLM",
+      "shows": "release",
+      "tx": "3d77545915c558039f368305b00ad5f8b2582b4b2dd48ac6c85363a1bcd11456",
+      "instructions": 1663918,
+      "program": "http-port"
+    },
+    {
+      "what": "Line-up: picohttpparser and picohttpparser-rs, on an ordinary input",
+      "shows": "Same",
+      "tx": "b46d9192ef5e2cb1c1a123d8415c7a517667dbe993d806ad7c4623c1113ed2ed",
+      "instructions": 10750222
     },
     {
       "what": "The author of the rewrite accepts",
       "shows": "accept",
-      "tx": "d6c764930404b12ec0097c67ac450384bf545e7456bf8496706ad1dced3cbeeb",
+      "tx": "5d270f7d53152b9c8c3b27c0cb42d28c8322a67d10913472ded3cf10febff052",
       "instructions": 1648306
     },
     {
       "what": "The client locks 100 XLM on \"giflib and its rewrite draw the same\"",
       "shows": "propose",
-      "tx": "74be8f6b4c7a401e137a3b953b5149e9c07f9ca899babf8d13dfce8126df15f3",
+      "tx": "3146ea2ded7efb04e1bcc1b85d9237c0b3ce8a0e3fd1f25df2c8cdca1246b8cd",
       "instructions": 1914671
     },
     {
       "what": "The hunter opens a trustline and collects the 5 USDC",
       "shows": "withdraw",
-      "tx": "02917c3419f66675617fa84efe2ca2ef82a54bd637f33e899683ad234618a8ec",
-      "instructions": 1506964
+      "tx": "a23c13d799cc8a224a8921a8664a3fe151b8cac47002869bd3f4f2021a4fa022",
+      "instructions": 1512788
     },
     {
       "what": "The hunter wins 5 USDC but has no trustline: the contract keeps them in their name",
       "shows": "DifferentOutput",
-      "tx": "e0009af5809dd4e057d6a62cdcf35641feffe649572ccc36f5cb5b11e82e6984",
-      "instructions": 4853410
+      "tx": "e757f210b6a1357dcbaef2c613c76fe3a83542d9634099d021b2a8f7eadbdc59",
+      "instructions": 4856312
     },
     {
       "what": "The same rectangle against the corrected rewrite",
       "shows": "Same",
-      "tx": "8acf36e0e5b36494ee34b524c69656c2296ef239fa1dc20b3dc228aa4de212cb",
+      "tx": "7ea62f204eb72edc0b1be99f4f6f9d6958050b0d8a51e0d53e39a896a226475d",
       "instructions": 4556020
     }
   ]

@@ -18,21 +18,47 @@ import { ROOT, compile, findZig } from './zig.mjs';
 const HERE = join(ROOT, 'programs');
 const BUILT = join(HERE, 'built');
 const GIFLIB = join(HERE, 'third_party/giflib-6.1.3');
+const CJSON = join(HERE, 'third_party/cjson-1.7.19');
+const JSMN = join(HERE, 'third_party/jsmn-1.1.0');
+const PICO = join(HERE, 'third_party/picohttpparser-1.5');
 const RISCV_TESTS = join(HERE, 'third_party/riscv-tests');
 const RUST_VERSION = '1.101.0';
 
 const update = process.argv.includes('--update');
 const onlyC = process.argv.includes('--c');
 
-/** Builds one of the Rust ports as a static library with giflib's C interface. */
-function buildPort(name) {
+/** Small rather than fast: some rewrites of the line-up hardly fit. Without -g, Zig would leave out the symbols
+ * that js/image.mjs needs. */
+const SMALL = ['-Oz', '-g'];
+
+/** The line-up: what is compared, the original, and its rewrites as features of programs/rust/lineup. */
+const LINEUP = [
+  {
+    adapter: 'json',
+    original: { name: 'json-original', sources: [join(HERE, 'adapters/cjson.c'), join(CJSON, 'cJSON.c')], include: CJSON },
+    rewrites: ['manual', 'claude', 'codex', 'gemini', 'qwen', 'kimi1', 'kimi2', 'kimi3', 'kimi4', 'kimi5'].map((name) => `json-${name}`),
+  },
+  {
+    adapter: 'tokens',
+    original: { name: 'tokens-original', sources: [join(HERE, 'adapters/jsmn.c')], include: JSMN },
+    rewrites: ['tokens-port'],
+  },
+  {
+    adapter: 'http',
+    original: { name: 'http-original', sources: [join(HERE, 'adapters/picohttpparser.c'), join(PICO, 'picohttpparser.c')], include: PICO },
+    rewrites: ['http-port'],
+  },
+];
+
+/** Builds one of the packages of programs/rust as a static library that C can call. */
+function buildRust(name, library, options = []) {
   const manifest = join(HERE, 'rust', name, 'Cargo.toml');
   const target = join(ROOT, 'target/programs');
   execFileSync(
     'cargo',
     [
       'build', '--release', '--locked', '--manifest-path', manifest, '--target-dir', target,
-      '--target', 'riscv32im-risc0-zkvm-elf', '-Zbuild-std=std,panic_abort',
+      '--target', 'riscv32im-risc0-zkvm-elf', '-Zbuild-std=std,panic_abort', ...options,
     ],
     {
       stdio: 'inherit',
@@ -46,7 +72,7 @@ function buildPort(name) {
       },
     },
   );
-  return join(target, 'riscv32im-risc0-zkvm-elf/release', `libgiflib_${name}.a`);
+  return join(target, 'riscv32im-risc0-zkvm-elf/release', `lib${library}.a`);
 }
 
 function* programs(zig) {
@@ -67,6 +93,9 @@ function* programs(zig) {
     const sources = ['adapter.c', `${version}.c`].map((file) => join(ROOT, 'template', file));
     yield [`template-${version}`, compile(zig, { sources })];
   }
+  for (const { adapter, original: { name, sources, include } } of LINEUP) {
+    yield [name, compile(zig, { sources: [join(HERE, `adapters/${adapter}.c`), ...sources], include: [include], flags: SMALL })];
+  }
   for (const suite of ['rv32ui', 'rv32um']) {
     for (const file of readdirSync(join(RISCV_TESTS, suite)).filter((f) => f.endsWith('.S')).sort()) {
       const program = compile(zig, {
@@ -79,10 +108,17 @@ function* programs(zig) {
   }
   if (onlyC) return;
   for (const port of ['published', 'fixed']) {
-    const library = buildPort(port);
+    const library = buildRust(port, `giflib_${port}`);
     for (const [what, adapter] of Object.entries(adapters)) {
       const sources = [join(HERE, 'runtime/rust_std.c'), adapter, library];
       yield [`${what}-${port}`, compile(zig, { sources, include: [GIFLIB] })];
+    }
+  }
+  for (const { adapter, rewrites } of LINEUP) {
+    for (const rewrite of rewrites) {
+      const library = buildRust('lineup', 'lineup', ['-Zbuild-std-features=optimize_for_size', '--features', rewrite]);
+      const sources = [join(HERE, 'runtime/rust_std.c'), join(HERE, `adapters/${adapter}.c`), library];
+      yield [rewrite, compile(zig, { sources, flags: SMALL })];
     }
   }
 }

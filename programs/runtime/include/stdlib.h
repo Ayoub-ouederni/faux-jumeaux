@@ -14,4 +14,6 @@ int atoi(const char *);
 long atol(const char *);
 long strtol(const char *restrict, char **restrict, int);
 unsigned long strtoul(const char *restrict, char **restrict, int);
+double strtod(const char *restrict, char **restrict);
+double atof(const char *);
 void qsort(void *, size_t, size_t, int (*)(const void *, const void *));

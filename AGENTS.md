@@ -19,7 +19,7 @@ npm test                 # the machine, the hunter, the network code. Seconds, n
 node check.mjs           # compiled files, official RISC-V tests, the contract online, its transactions. Network
 cargo test               # the contract and the machine. Rust 1.101.0. Uses js/contract.wasm: rebuild it if you changed the contract
 npm ci && npx playwright install chromium webkit
-npm run test:page        # the page like a visitor, on the test network, in 90 seconds. ENGINE=webkit for Safari's
+npm run test:page        # the page like a visitor, on the test network, in two minutes. ENGINE=webkit for Safari's
 ```
 
 ## Where things are
@@ -31,6 +31,7 @@ npm run test:page        # the page like a visitor, on the test network, in 90 s
 | `crates/browser` | The machine behind a C interface, for `js/machine.mjs` | `node tools/build.mjs --update` |
 | `js/stellar.mjs` | Everything about the network: accounts, transactions, retries, the names of the refusals | |
 | `js/machine.mjs`, `js/hunter.mjs` | Duels and the search for differences, on this computer | |
+| `js/lineup.mjs`, `js/makers.mjs` | The ten rewrites of cJSON, the two pairs that hold, and what makes their inputs | |
 | `js/cheats.mjs` | The twelve cheats, used by the page, its test and `tools/evidence.mjs` | |
 | `programs` | Sources and `.fj` files. `runtime/` is the small C library given to programs | `node programs/build.mjs --update`, then deploy |
 | `web` | The page. Plain modules, no build step | |

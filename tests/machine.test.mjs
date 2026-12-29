@@ -5,7 +5,9 @@ import { test } from 'node:test';
 
 import { Hunter } from '../js/hunter.mjs';
 import { readImage } from '../js/image.mjs';
-import { Bench, firstDifference } from '../js/machine.mjs';
+import { REAL_TWINS, SUSPECTS, readAnswer } from '../js/lineup.mjs';
+import { Bench, firstDifference, isDifference } from '../js/machine.mjs';
+import * as makers from '../js/makers.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url));
 const program = (name) => read(`programs/built/${name}.fj`);
@@ -67,6 +69,34 @@ test('the hunter finds a difference by itself, and makes it small', async () => 
   const small = hunter.shrink(find);
   assert.ok(small.length <= find.length);
   assert.equal(bench.duel(small).difference, true);
+});
+
+test('the line-up: every suspect is told apart by its text, by nothing in an ordinary one, and by the hunter', async () => {
+  for (const { original, program: rewrite, text } of SUSPECTS) {
+    const bench = await benchFor(original, rewrite);
+    const verdict = (words) => bench.rule(new TextEncoder().encode(words));
+    assert.ok(isDifference(verdict(text)), `${rewrite} on ${text}`);
+    assert.equal(verdict('{"name":"Ada","born":1815}'), 'Same', rewrite);
+    assert.ok(new Hunter(bench, makers.jsonText, 2026).hunt(2_000), `nothing found against ${rewrite}`);
+  }
+});
+
+test('the line-up: how a value is written does not count, what it is does', async () => {
+  const bench = await benchFor('json-original', 'json-codex');
+  const says = (text) => readAnswer(bench.duel(new TextEncoder().encode(text)).original);
+  assert.equal(says('1e21'), says('1000000000000000000000'));
+  assert.equal(says('"\\u00e9"'), says('"é"'));
+  assert.notEqual(says('0.1'), says('0.1000001'));
+  assert.equal(says('[8,]'), 'refuses');
+});
+
+test('two real rewrites hold against the hunter', async () => {
+  for (const { original, program: rewrite, make, text } of REAL_TWINS) {
+    const bench = await benchFor(original, rewrite);
+    assert.equal(bench.rule(new TextEncoder().encode(text)), 'Same');
+    assert.equal(new Hunter(bench, makers[make], 2026).hunt(20_000), null, rewrite);
+    assert.ok(new Hunter(bench, makers[make], 2026).hunt(2_000, (verdict) => verdict === 'Same'), 'every input was left out');
+  }
 });
 
 test('files that are not programs are refused', async () => {

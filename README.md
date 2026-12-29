@@ -39,10 +39,12 @@ This opens <http://localhost:4105>. The page makes its own accounts and fills th
 
 1. **The drawings.** giflib on the left, its Rust port on the right. Claim now: `Refused: identical`. Drag the shape
    over the right-hand edge, claim again: paid 50 XLM. Choose *Rewrite as corrected* and claim once more: refused.
-2. **The pictures.** The whole GIF decoder. *Send out the hunter* finds a file that separates the two versions.
+2. **The line-up.** cJSON, and ten rewrites of it in Rust, nine of them by AI. Type any text: whoever answers something else
+   than the original steps forward. *Send out the hunter* unmasks all ten in seconds. Below them, two rewrites that hold.
+3. **The pictures.** The whole GIF decoder. *Send out the hunter* finds a file that separates the two versions.
    *Car* is too large for one transaction, and is judged over eight or so.
-3. **The cheats.** Twelve of them, tried on the real contract. Each is refused under its own name.
-4. **Your two programs.** Drop in two of your own, compiled with [the template](template/README.md).
+4. **The cheats.** Twelve of them, tried on the real contract. Each is refused under its own name.
+5. **Your two programs.** Drop in two of your own, compiled with [the template](template/README.md).
 
 If the test network is down, everything except the money still works, and the page says so.
 
@@ -65,24 +67,52 @@ On 29 December, the version on crates.io was still the one of August. We did not
 are real, documented and harmless. The project also lists differences it chose on purpose. We do not call those bugs, and
 the pact on GIF files leaves out the ones it could meet.
 
+## Ten rewrites of one library
+
+For a [thesis](https://github.com/margra2/cjson-rust-porting), Marco Grassi had [cJSON](https://github.com/DaveGamble/cJSON)
+rewritten in Rust ten times: once by hand, once each by Claude Opus 4.6, GPT-5.4, Gemini 3 Pro Preview and Qwen3.5-27B, five
+times by Kimi K2.7-Code. All ten had lost the 14 security holes known in the original, which is what the thesis was after.
+
+We asked another question: do they still read JSON the same way? The pact counts only what a text means: `1e21` and `1e+21`
+are one answer, and invalid UTF-8 and `\u0000` are left out. Even so, each of the ten parts from cJSON on some text: 4 to 81 texts
+made at random were enough to find the first one.
+
+| Text | cJSON | One of the rewrites |
+|---|---|---|
+| `"中"` | `"中"` | `"ä¸­"` |
+| `01` | `1` | `0` |
+| `1e400` | `null` | `inf`, which is not JSON |
+| `nulé` | refuses | crashes |
+| `1e` | `1` | refuses. Here the original is the careless one |
+
+These are differences, not bugs: the rewrites aimed at good Rust rather than at a perfect copy, and the thesis had already
+reported several of them. One or five tries per model also say nothing about which AI is best, so we do not rank them.
+
+Two other rewrites made with AI hold. [jsmn-rs](https://github.com/Benjmhart/jsmn-rs) and
+[picohttpparser-rs](https://github.com/Benjmhart/picohttpparser-rs) gave the same answers as their originals to more than four
+million random inputs each. On the test network, nobody disputed the pacts about them, and the author's side was paid in full
+(with accounts of ours: nobody named here has anything to do with this demo).
+
 ## On the test network
 
-Contract [`CAJ7DGTLIMNJ66RFEDVSJYDTW6PPKSSTGFPVPXK64PLN445SPHCESOGI`](https://stellar.expert/explorer/testnet/contract/CAJ7DGTLIMNJ66RFEDVSJYDTW6PPKSSTGFPVPXK64PLN445SPHCESOGI),
+Contract [`CDKLLNPYGRTRF2VSGLNCFPFCQAVQ5FIFT57JRCM2ELR6PKATSGE5ICTK`](https://stellar.expert/explorer/testnet/contract/CDKLLNPYGRTRF2VSGLNCFPFCQAVQ5FIFT57JRCM2ELR6PKATSGE5ICTK),
 running exactly [`js/contract.wasm`](js/contract.wasm). It has no owner and cannot be upgraded.
 
 | What happened | The contract said |
 |---|---|
-| A rectangle inside the picture | [`Same`](https://stellar.expert/explorer/testnet/tx/033835be8926cc5415939ea7a0e27f2492a13ae6d74fbe91e451b6c340e4dcbc) |
-| A rectangle that sticks out: 50 XLM to the finder, 50 back to the client | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/83e3e41e9f90e2267cfdd652548def215373be44cb50660c9c8bb42166eb55b4) |
-| The same one, against the corrected port | [`Same`](https://stellar.expert/explorer/testnet/tx/8acf36e0e5b36494ee34b524c69656c2296ef239fa1dc20b3dc228aa4de212cb) |
-| A GIF of 100 × 100 pixels, decoded twice in one transaction (290 million of the 400 million instructions allowed) | [`Same`](https://stellar.expert/explorer/testnet/tx/89e0944f3dfdf002d39e130698cb27f7500118f352af0d0cde020a96ade4b626) |
-| A GIF of 320 × 200 pixels, judged over several transactions; this is the last | [`Same`](https://stellar.expert/explorer/testnet/tx/ff9ea172a69084de700c13bc75dfab482545b4d30d219ed23098cfafbe970d84) |
-| A finder who cannot receive USDC yet wins 5: the contract keeps them in their name | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/e0009af5809dd4e057d6a62cdcf35641feffe649572ccc36f5cb5b11e82e6984), then [collected](https://stellar.expert/explorer/testnet/tx/02917c3419f66675617fa84efe2ca2ef82a54bd637f33e899683ad234618a8ec) |
-| A rewrite that never answers | [`RewriteTooSlow`](https://stellar.expert/explorer/testnet/tx/3acd56962e302d2b15372357f62cb669c986aaf44637c82071b2221d783e35e5) |
-| A rewrite that replaces its own code | [`RewriteCrashed`](https://stellar.expert/explorer/testnet/tx/379d1347936ff6377427e3797d5f944b19aa0f2cf1287ae9010c6a882ada2b60) |
-| A file of 48 bytes that announces 400 million pixels, to fake a difference | [`OriginalOutOfMemory`](https://stellar.expert/explorer/testnet/tx/193d7c57a750e1b14660204265b796410793a0c5767fc3ee0d4389e92c5bdf83) |
-| A claim copied from somebody else | [`NoSuchCommitment`](https://stellar.expert/explorer/testnet/tx/5584f69eadeeb989565cd45888d33aa42d39d5363c6b3a15866421dc63934335) |
-| The same difference, claimed twice | [`AlreadyPaid`](https://stellar.expert/explorer/testnet/tx/62a2f616f575f3cb8b654c1710b9b03a910276d7f95d513029b837618d5749d9) |
+| A rectangle inside the picture | [`Same`](https://stellar.expert/explorer/testnet/tx/c85ef8e930ced23397ffa9478a84f6961f29cd65167d5d1f353d8bbedbc75180) |
+| A rectangle that sticks out: 50 XLM to the finder, 50 back to the client | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/ed8a191ae9dd84dbad220e9d64020a5c843f9dc32c522b2418e0e06c8d8ccc0d) |
+| The same one, against the corrected port | [`Same`](https://stellar.expert/explorer/testnet/tx/7ea62f204eb72edc0b1be99f4f6f9d6958050b0d8a51e0d53e39a896a226475d) |
+| A GIF of 100 × 100 pixels, decoded twice in one transaction (290 million of the 400 million instructions allowed) | [`Same`](https://stellar.expert/explorer/testnet/tx/81019cfb329bc32166f0c96397cbf000f503a965248b1f7200386255dfc69ed0) |
+| A GIF of 320 × 200 pixels, judged over several transactions; this is the last | [`Same`](https://stellar.expert/explorer/testnet/tx/2dd409d5428a932b7b043e4e21aaceb7799958cc3353e8ce1504398e6db358ae) |
+| A finder who cannot receive USDC yet wins 5: the contract keeps them in their name | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/e757f210b6a1357dcbaef2c613c76fe3a83542d9634099d021b2a8f7eadbdc59), then [collected](https://stellar.expert/explorer/testnet/tx/a23c13d799cc8a224a8921a8664a3fe151b8cac47002869bd3f4f2021a4fa022) |
+| cJSON and a rewrite by Gemini 3 Pro Preview, on `1e400`: 5 XLM to the finder. The nine others were paid for too | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/89e8f43ccf6ae47ab4515c7fdbed9f3b4a90d36c521d572b6aff2a0f8f65f9d2) |
+| Nobody separated jsmn from jsmn-rs in time: the author gets the 100 XLM | [`release`](https://stellar.expert/explorer/testnet/tx/230f13eb12aea413d28f454ce775fce99c16df7d623035b639c75b2b966f0446) |
+| A rewrite that never answers | [`RewriteTooSlow`](https://stellar.expert/explorer/testnet/tx/1f4b918f4253c0937df4bc38855a7ca20fa7fcf49d217b15a934fbeb3e462ae0) |
+| A rewrite that replaces its own code | [`RewriteCrashed`](https://stellar.expert/explorer/testnet/tx/d72e0ef45e35b167d330991d919f6bfbc71dc112e94e80363a69979640b35029) |
+| A file of 48 bytes that announces 400 million pixels, to fake a difference | [`OriginalOutOfMemory`](https://stellar.expert/explorer/testnet/tx/3d115d8a52437a17838ceb9cd5c111f934880d201eb477caa2ae453326995f93) |
+| A claim copied from somebody else | [`NoSuchCommitment`](https://stellar.expert/explorer/testnet/tx/f8c56dbb5d94992329a938bfb53601e127f5ab14c6444f62b36fc4ce1e7cb03c) |
+| The same difference, claimed twice | [`AlreadyPaid`](https://stellar.expert/explorer/testnet/tx/0340e546fda2978c78f90004727d6483b85866bd8192e918e20c69e16f91fea1) |
 
 A verdict, even "no", is recorded by a transaction that succeeds. A call that breaks a rule fails, and the details of the
 transaction give the number of the error: 32 is `NoSuchCommitment`, 23 is `AlreadyPaid`, and
@@ -95,14 +125,14 @@ network. Judging the rectangle cost 0.002 XLM in fees, the 100 × 100 GIF 0.01 X
 
 | Command | What it proves | Needs |
 |---|---|---|
-| `node check.mjs` | The 66 compiled programs match their hashes; the processor passes 50 of the 51 official RISC-V tests (the last one rewrites its own code, which is forbidden here); the contract online is the one in this folder and rules as this computer does; the transactions above succeeded or failed as we say, and their inputs, judged again, give the same verdicts | Node, 15 seconds |
+| `node check.mjs` | The 81 compiled programs match their hashes; the processor passes 50 of the 51 official RISC-V tests (the last one rewrites its own code, which is forbidden here); the contract online is the one in this folder and rules as this computer does; the transactions above succeeded or failed as we say, and their inputs, judged again, give the same verdicts | Node, 15 seconds |
 | `npm test` | The machine, the hunter and the network code | Node |
 | `cargo test` | 49 tests of the contract and the processor: every verdict, every refusal, money in equals money out, random programs against a second processor | Rust 1.101.0 |
 | `node tools/build.mjs` | The contract and the page's processor are rebuilt from source, byte for byte | Rust, Stellar CLI 30.1.0 |
-| `node tests/native.mjs 1000` | giflib on the simulated processor answers like giflib compiled for your computer, on 1,000 damaged files | Node, downloads Zig |
+| `node tests/native.mjs 1000` | giflib, cJSON, jsmn and picohttpparser on the simulated processor answer like the same sources compiled for your computer, on 1,000 inputs each | Node, downloads Zig |
 | `node programs/build.mjs` | Every program is rebuilt from source, byte for byte | Rust, downloads Zig |
 | `npm ci && npx playwright install && npm run test:page` | A visitor's whole path in a real browser, on the test network. `ENGINE=webkit` for Safari's | Node |
-| `node tools/evidence.mjs` | Plays the transactions above again with new accounts | Node |
+| `node tools/evidence.mjs` | Plays the transactions above again with new accounts, in twelve minutes: two pacts have to reach their deadline | Node |
 
 ## How it works
 
@@ -119,7 +149,7 @@ and where the run is cut never changes the verdict.
 | answers | same bytes, same exit code | `Same` | no |
 | answers | other bytes | `DifferentOutput` | **yes** |
 | answers | crashes, or says "this input does not count" | `RewriteCrashed` | **yes** |
-| answers | needs over 4 times as many steps (20,000 are always allowed) | `RewriteTooSlow` | **yes** |
+| answers | needs over 4 times as many steps (200,000 are always allowed) | `RewriteTooSlow` | **yes** |
 | answers | runs out of memory | `RewriteOutOfMemory` | no |
 | crashes, runs out of memory or steps, or says "this input does not count" | is not run | `OriginalCrashed`, `OriginalOutOfMemory`, `OriginalTooLong`, `OutOfScope` | no |
 
@@ -173,7 +203,7 @@ int main(void) {
 - **An author can hunt their own work**, and recover the finder's share. The client still gets the rest back, and the
   input that proves the difference.
 - **No difference found is not a proof** that there is none. It says that nobody took the money.
-- Our hunter damages examples at random and has no other idea. A real one would use a real fuzzer.
+- Our hunter damages examples, or makes inputs, at random and has no other idea. A real one would use a real fuzzer.
 
 ## Has this been done before?
 

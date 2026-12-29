@@ -25,9 +25,10 @@
 
   <nav aria-label="Pages">
     <a href="#drawings"><b>1</b> The drawings</a>
-    <a href="#pictures"><b>2</b> The pictures</a>
-    <a href="#cheats"><b>3</b> The cheats</a>
-    <a href="#yours"><b>4</b> Your two programs</a>
+    <a href="#lineup"><b>2</b> The line-up</a>
+    <a href="#pictures"><b>3</b> The pictures</a>
+    <a href="#cheats"><b>4</b> The cheats</a>
+    <a href="#yours"><b>5</b> Your programs</a>
   </nav>
   <p class="trouble" role="alert" hidden></p>
 
@@ -68,6 +69,33 @@
             26 November 2026. On 29 December, the version on crates.io was still the one of August.</span>
           </button>
         </div>
+      </section>
+
+      <section class="page" id="page-lineup" hidden>
+        <h2>Repeat after the original</h2>
+        <p class="lead">cJSON is a C library that reads JSON. For a <a href="https://github.com/margra2/cjson-rust-porting" target="_blank" rel="noopener">thesis</a>,
+          Marco Grassi had it rewritten in Rust ten times: once by hand, nine times by AI. Each suspect reads the same text and
+          repeats what it has understood. <strong>Whoever answers something else steps forward.</strong></p>
+        <div class="toolbar">
+          <label class="read-field">Read out <input class="read-out" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+          <button type="button" class="hunt">Send out the hunter</button>
+        </div>
+        <div class="choice samples" role="group" aria-label="Texts to try"></div>
+        <div class="witness">
+          <span class="mug original-face"></span>
+          <p><b>The original</b> cJSON 1.7.19, in C, says</p>
+          <p class="original-said" aria-live="polite"></p>
+          <p class="hunt-news" aria-live="polite"></p>
+        </div>
+        <ol class="wall"></ol>
+        <p class="note">How a value is written does not count: 1e21 and 1e+21 are the same answer. Stepping forward is not a
+          crime either. The thesis measured something else, and found that every rewrite had lost the 14 security holes known in
+          the original. Sometimes the original is the careless one: it reads <code>1e</code> as 1. The author of the thesis had
+          already reported several of these differences.</p>
+        <h3>Two pairs nobody has told apart</h3>
+        <p>The same treatment for two other C libraries and their Rust rewrites, also made with AI. If it stays like this
+          until the deadline, the author of the rewrite gets all the money.</p>
+        <div class="real-twins"></div>
       </section>
 
       <section class="page" id="page-pictures" hidden>
@@ -150,6 +178,7 @@ node fj.mjs open original.fj rewrite.fj --amount 100</pre>
         <section class="coupon" aria-label="Claim coupon">
           <h2>Good for 50&nbsp;XLM</h2>
           <p class="coupon-verdict">Loading the two programs…</p>
+          <p class="coupon-against" hidden></p>
           <p class="coupon-note" hidden>Too large for one transaction: the contract will judge it over several, in about a minute.</p>
           <p class="coupon-input"></p>
           <button type="button" class="coupon-button" disabled>Cut out and claim</button>

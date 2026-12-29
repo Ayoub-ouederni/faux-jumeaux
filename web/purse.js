@@ -1,5 +1,5 @@
 // The visitor's throwaway accounts, and the pacts opened for them on the test network.
-import { install, isInstalled, publishAll } from '../js/setup.mjs';
+import { PROGRAMS, install, isInstalled, publishAll } from '../js/setup.mjs';
 import { Chain, FauxJumeaux, Keypair, ONE, TESTNET, XLM, nameOf } from '../js/stellar.mjs';
 import { fetchBytes, short } from './dom.js';
 
@@ -76,9 +76,8 @@ export class Purse extends EventTarget {
     await this.accounts();
     const { client } = this.keys;
     const contract = new FauxJumeaux(this.#record.contract, this.chain);
-    const names = Object.keys(this.#record.programs);
-    const files = await Promise.all(names.map((name) => fetchBytes(`programs/built/${name}.fj`)));
-    const programs = Object.fromEntries(names.map((name, i) => [name, files[i]]));
+    const files = await Promise.all(PROGRAMS.map((name) => fetchBytes(`programs/built/${name}.fj`)));
+    const programs = Object.fromEntries(PROGRAMS.map((name, i) => [name, files[i]]));
     if (await isInstalled(contract, client.publicKey(), programs)) return contract;
     this.wire('The contract is no longer on the test network. Putting it back, which takes a minute');
     const wasm = await fetchBytes('js/contract.wasm');

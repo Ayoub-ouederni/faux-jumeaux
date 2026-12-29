@@ -40,7 +40,7 @@ jobs:
         run: rustup toolchain install $RUSTUP_TOOLCHAIN --profile minimal --component rust-src
       - name: Rebuild every program from source, and compare with SHA256SUMS
         run: node programs/build.mjs
-      - name: Compare the simulated giflib with a native one
+      - name: Compare the simulated C libraries with native ones
         run: node tests/native.mjs 1000
 
   javascript:

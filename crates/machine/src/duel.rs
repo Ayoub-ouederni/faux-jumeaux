@@ -8,8 +8,9 @@ use crate::{Machine, Stop, Verdict};
 /// A rewrite that needs more than this many times the steps of the original behaves differently.
 /// Without this rule, a rewrite that never stops could never be challenged.
 pub const SLOWDOWN: u32 = 4;
-/// Steps a rewrite may always use, so that its start-up time does not count against it on tiny inputs.
-pub const MINIMUM_ALLOWANCE: u32 = 20_000;
+/// Steps a rewrite may always use, so that its start-up time does not count against it on tiny inputs. The
+/// longest start measured is 33,025 steps, for one of the rewrites of cJSON in programs/third_party.
+pub const MINIMUM_ALLOWANCE: u32 = 200_000;
 
 /// Steps the rewrite may use, given what the original needed.
 pub fn rewrite_allowance(original_steps: u32) -> u32 {

@@ -7,7 +7,10 @@ import { createHash } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 
 import { CHEATS } from './js/cheats.mjs';
-import { Bench } from './js/machine.mjs';
+import { Hunter } from './js/hunter.mjs';
+import { REAL_TWINS, SUSPECTS } from './js/lineup.mjs';
+import { Bench, isDifference } from './js/machine.mjs';
+import * as makers from './js/makers.mjs';
 import { Chain, FauxJumeaux, Keypair, LEDGER_SECONDS, TESTNET, hex, nameOf } from './js/stellar.mjs';
 
 const read = (path) => new Uint8Array(readFileSync(new URL(path, import.meta.url)));
@@ -53,6 +56,19 @@ const passed = readdirSync(new URL('programs/built/riscv-tests', import.meta.url
   return stop === 'Exit' && exitCode === 0;
 });
 check(passed.length === 50, `${passed.length} of 51 official RISC-V tests pass; the other one rewrites its own code, which is forbidden here`);
+
+check(
+  SUSPECTS.every(({ original, program: rewrite, text }) => {
+    bench.load(program(original), program(rewrite));
+    return isDifference(bench.rule(new TextEncoder().encode(text)));
+  }),
+  `each of the ${SUSPECTS.length} rewrites of cJSON answers something else than cJSON on its text in js/lineup.mjs`,
+);
+for (const { original, program: port, name, rewrite, make } of REAL_TWINS) {
+  bench.load(program(original), program(port));
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0];
+  check(!new Hunter(bench, makers[make], seed).hunt(20_000), `${name} and ${rewrite} give the same answer to 20,000 inputs made at random (seed ${seed})`);
+}
 
 console.log('\nOn the Stellar test network');
 const { contract: address, programs } = json('deployments/testnet.json');
@@ -111,6 +127,11 @@ transactions.forEach(({ what, shows, tx }, i) => {
   check(good, `${shows}: ${what}${duel ? ' (judged again here)' : ''}\n         ${TESTNET.explorer}/tx/${tx}`);
 });
 check(CHEATS.every(({ title }) => transactions.some(({ what }) => what.endsWith(title))), `all ${CHEATS.length} cheats are there`);
+const noted = (who, shown) => transactions.some(({ program: name, shows }) => name === who && shown(shows));
+check(
+  SUSPECTS.every(({ program: who }) => noted(who, isDifference)) && REAL_TWINS.every(({ program: who }) => noted(who, (shows) => shows === 'release')),
+  `a hunter was paid for each of the ${SUSPECTS.length} rewrites of cJSON, and the authors of ${REAL_TWINS.map(({ rewrite }) => rewrite).join(' and ')} for theirs`,
+);
 const readme = new TextDecoder().decode(read('README.md'));
 const cited = [...readme.matchAll(/\/tx\/(\w+)/g)].map(([, tx]) => tx);
 const contracts = new Set(readme.match(/\bC[A-Z2-7]{55}\b/g));

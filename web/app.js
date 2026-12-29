@@ -1,15 +1,17 @@
 // Puts the pages together.
+import { PROGRAMS } from '../js/setup.mjs';
 import { TESTNET } from '../js/stellar.mjs';
 import { CheatsPage } from './cheats.js';
 import { Coupon } from './coupon.js';
 import { $, el, fetchBytes, money } from './dom.js';
 import { DrawingPage } from './drawing.js';
+import { LineupPage } from './lineup.js';
 import { PicturesPage } from './pictures.js';
 import { Purse } from './purse.js';
 import { twins } from './twins.js';
 import { YoursPage } from './yours.js';
 
-const PAGES = { drawings: DrawingPage, pictures: PicturesPage, cheats: CheatsPage, yours: YoursPage };
+const PAGES = { drawings: DrawingPage, lineup: LineupPage, pictures: PicturesPage, cheats: CheatsPage, yours: YoursPage };
 
 async function start() {
   twins($('.twins-left'), $('.twins-right'), $('.twins-news'));
@@ -19,15 +21,19 @@ async function start() {
     currentTarget.setAttribute('aria-pressed', currentTarget.classList.toggle('is-turned'));
   });
 
-  const record = await (await fetch(new URL('../deployments/testnet.json', import.meta.url))).json();
-  const names = Object.keys(record.programs);
-  const [wasm, ...bytes] = await Promise.all([
-    fetchBytes('js/machine.wasm'), ...names.map((name) => fetchBytes(`programs/built/${name}.fj`)),
+  const json = async (path) => (await fetch(new URL(`../${path}`, import.meta.url))).json();
+  const loaded = new Map();
+  /** Programs by name, each fetched when it is first needed. */
+  const programs = async (names) => {
+    for (const name of names) if (!loaded.has(name)) loaded.set(name, fetchBytes(`programs/built/${name}.fj`));
+    return Object.fromEntries(await Promise.all(names.map(async (name) => [name, await loaded.get(name)])));
+  };
+  const [record, { transactions: evidence }, wasm, files] = await Promise.all([
+    json('deployments/testnet.json'), json('deployments/evidence.json'), fetchBytes('js/machine.wasm'), programs(PROGRAMS),
   ]);
-  const files = Object.fromEntries(names.map((name, i) => [name, bytes[i]]));
   const purse = new Purse(record);
   const coupon = new Coupon($('.coupon'), purse);
-  const world = { files, wasm, coupon, purse };
+  const world = { files, programs, evidence, wasm, coupon, purse };
 
   $('.contract-link').href = `${TESTNET.explorer}/contract/${record.contract}`;
   purse.addEventListener('balance', ({ detail }) => {

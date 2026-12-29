@@ -8,18 +8,23 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 import { CHEATS } from '../js/cheats.mjs';
+import { LINEUP, REAL_TWINS, SUSPECTS } from '../js/lineup.mjs';
 import { PROGRAMS } from '../js/setup.mjs';
 import { Asset, Chain, FauxJumeaux, Keypair, ONE, Operation, TESTNET, XLM, nameOf } from '../js/stellar.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = (path) => new Uint8Array(readFileSync(ROOT + path));
 const { contract: address } = JSON.parse(readFileSync(`${ROOT}deployments/testnet.json`, 'utf8'));
-const files = Object.fromEntries(PROGRAMS.map((name) => [name, read(`programs/built/${name}.fj`)]));
+const files = Object.fromEntries([...PROGRAMS, ...LINEUP].map((name) => [name, read(`programs/built/${name}.fj`)]));
 files.giant = read('tests/inputs/giant.gif');
 
+/** Ledgers the contract waits for a claim recorded at the last moment. */
+const REVEAL_GRACE = 120;
+
 const evidence = [];
-function note(what, shows, { hash, cost }) {
-  evidence.push({ what, shows, tx: hash, ...(cost && { instructions: cost.instructions }) });
+/** `program` ties a transaction to somebody in the line-up of the page. */
+function note(what, shows, { hash, cost }, program) {
+  evidence.push({ what, shows, tx: hash, ...(cost && { instructions: cost.instructions }), ...(program && { program }) });
   console.log(`${shows.padEnd(22)} ${what}\n${''.padEnd(22)} ${TESTNET.explorer}/tx/${hash}`);
 }
 
@@ -89,6 +94,29 @@ async function dollars() {
   if (await chain.balance(token, hunter.publicKey()) !== 5n * ONE) throw new Error('the hunter should have 5 USDC');
 }
 
+/** Ten rewrites of cJSON, and a text that separates each one from it. Shared out like the cheats. */
+async function lineup(turn) {
+  const { contract, keys: { hunter }, open } = await company();
+  for (const { program, original, full, text } of SUSPECTS.filter((_, i) => i % 3 === turn)) {
+    const { id } = await open(original, program, { amount: 10n * ONE, about: `cJSON 1.7.19 against its rewrite in Rust: ${full}` });
+    const result = await contract.claim(hunter, id, new TextEncoder().encode(text));
+    note(`Line-up: cJSON and the rewrite by ${full}, on ${text}`, result.report.verdict, result, program);
+  }
+}
+
+/** Two rewrites nobody has told apart from the original: when the time is up, the author gets everything. */
+async function twins({ original, program, name, rewrite, text }) {
+  const { chain, contract, keys: { author, hunter }, open } = await company();
+  const { id } = await open(original, program, { claim_window: 12, about: `${name} against ${rewrite}` });
+  note(`Line-up: ${name} and ${rewrite}, on an ordinary input`, 'Same', await contract.claim(hunter, id, new TextEncoder().encode(text)));
+  const { claim_until: until, reveal_delay: delay } = await contract.pact(author.publicKey(), id);
+  await chain.waitForLedger(until + delay + REVEAL_GRACE + 1);
+  const before = await chain.balance(XLM, author.publicKey());
+  note(`Line-up: nobody separated ${name} and ${rewrite} in time, and the author gets the 100 XLM`, 'release',
+    await contract.release(hunter, id), program);
+  if (await chain.balance(XLM, author.publicKey()) - before !== 100n * ONE) throw new Error('the author should have 100 XLM');
+}
+
 /** Every cheat of js/cheats.mjs. Shared out between three companies, to save time. */
 async function cheats(turn) {
   const world = await company();
@@ -101,7 +129,8 @@ async function cheats(turn) {
   }
 }
 
-await Promise.all([drawings(), pictures(), dollars(), cheats(0), cheats(1), cheats(2)]);
+console.log('About twelve minutes: a pact that nobody disputes must run its full length.\n');
+await Promise.all([drawings(), pictures(), dollars(), ...[0, 1, 2].flatMap((turn) => [cheats(turn), lineup(turn)]), ...REAL_TWINS.map(twins)]);
 
 const RECORD = `${ROOT}deployments/evidence.json`;
 const former = JSON.parse(readFileSync(RECORD, 'utf8'));
