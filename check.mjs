@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { CHEATS } from './js/cheats.mjs';
 import { Hunter } from './js/hunter.mjs';
 import { REAL_TWINS, SUSPECTS } from './js/lineup.mjs';
-import { Bench, isDifference } from './js/machine.mjs';
+import { Bench, MAX_STEP_LIMIT, isDifference } from './js/machine.mjs';
 import * as makers from './js/makers.mjs';
 import { Chain, FauxJumeaux, Keypair, LEDGER_SECONDS, TESTNET, hex, nameOf } from './js/stellar.mjs';
 
@@ -70,6 +70,13 @@ for (const { original, program: port, name, rewrite, make } of REAL_TWINS) {
   check(!new Hunter(bench, makers[make], seed).hunt(20_000), `${name} and ${rewrite} give the same answer to 20,000 inputs made at random (seed ${seed})`);
 }
 
+const film = read('tests/inputs/film.bin');
+for (const [twin, expected] of [['published', 'DifferentOutput'], ['fixed', 'Same']]) {
+  bench.load(program('film-original'), program(`film-${twin}`));
+  const { verdict, original, rewrite } = bench.judge(film, { maxSteps: MAX_STEP_LIMIT });
+  check(verdict === expected, `film-${twin} on the film, ${((original.steps + rewrite.steps) / 1e9).toFixed(2)} billion steps: ${verdict}`);
+}
+
 console.log('\nOn the Stellar test network');
 const { contract: address, programs } = json('deployments/testnet.json');
 const chain = new Chain();
@@ -105,26 +112,49 @@ const REFUSALS = new Set(['NoSuchCommitment', 'RevealTooEarly', 'AlreadyPaid', '
 const byHash = new Map(Object.entries(programs).map(([name, hash]) => [hash, program(name)]));
 const past = await Promise.all(transactions.map(async ({ tx }) => {
   const call = await chain.past(tx);
-  if (call?.successful && call.method === 'duel') {
-    const [original, rewrite, input, maxSteps] = call.args;
-    return { ...call, duel: { original: hex(original), rewrite: hex(rewrite), input, maxSteps } };
+  if (!call?.successful) return call;
+  if (call.method === 'duel') {
+    const [original, rewrite, input, maxSteps, memoryFactor] = call.args;
+    return { ...call, original: hex(original), rewrite: hex(rewrite), input, maxSteps, memoryFactor };
   }
-  if (call?.successful && call.method === 'reveal') {
-    const [id, , , input] = call.args;
-    const { original, rewrite, max_steps: maxSteps } = await contract.pact(me, id);
-    return { ...call, duel: { original, rewrite, input, maxSteps } };
+  if (['reveal', 'long_answer', 'contest', 'long_settle'].includes(call.method)) {
+    const { original, rewrite, max_steps: maxSteps, memory_factor: memoryFactor, bond, amount, author } = await contract.pact(me, call.args[0]);
+    return { ...call, original, rewrite, input: call.args[3], maxSteps, memoryFactor, bond, amount, author };
   }
   return call;
 }));
-transactions.forEach(({ what, shows, tx }, i) => {
-  const { contract: called, successful, duel } = past[i] ?? {};
-  let good = called === address && successful === !REFUSALS.has(shows);
-  if (duel) {
-    // The input is in the transaction: judge it again on this computer.
-    bench.load(byHash.get(duel.original), byHash.get(duel.rewrite));
-    good &&= bench.duel(duel.input, duel).verdict === shows;
-  }
-  check(good, `${shows}: ${what}${duel ? ' (judged again here)' : ''}\n         ${TESTNET.explorer}/tx/${tx}`);
+
+/** Does the network say that this transaction paid these amounts to these people? */
+const paid = ({ payments }, wanted) => Object.entries(wanted).every(([to, amount]) =>
+  payments.filter((payment) => payment.to === to).reduce((sum, payment) => sum + payment.amount, 0n) === amount);
+/** What each kind of call must agree with, worked out again on this computer. */
+const AGAIN = {
+  duel: (call, { shows }) => bench.judge(call.input, call).verdict === shows,
+  reveal: (call, { shows }) => bench.judge(call.input, call).verdict === shows,
+  // Both endings are ours, to the last byte.
+  long_answer({ args: [, , ...endings], ...call }, { shows, input: file }) {
+    const input = read(`tests/inputs/${file}`);
+    const ours = bench.longRuns(input, call);
+    return bench.judge(input, call).verdict === shows && ours.every(({ ending }, side) => hex(ending) === hex(endings[side]));
+  },
+  // The proof is what we would have sent. The bond is only shared if the contract found the slice false.
+  contest({ args: [, , challenger, , slice, proof], ...call }, { shows, input: file }) {
+    const input = read(`tests/inputs/${file}`);
+    const first = bench.longRuns(input, call)[0].records.length;
+    const run = bench.trace(slice < first ? 0 : 1, input);
+    for (let i = slice < first ? 0 : first; i < slice; i++) run.next();
+    return hex(run.prove()) === hex(proof)
+      && paid(call, shows === 'FalseSlice' ? { [challenger]: call.bond / 2n, [call.author]: call.bond / 2n } : { [challenger]: 0n });
+  },
+};
+transactions.forEach((entry, i) => {
+  const { what, shows, tx } = entry;
+  const call = past[i] ?? {};
+  const again = call.original && AGAIN[call.method];
+  if (again) bench.load(byHash.get(call.original), byHash.get(call.rewrite));
+  const good = call.contract === address && call.successful === !REFUSALS.has(shows) && (!again || again(call, entry))
+    && (call.method !== 'long_settle' || call.payments.reduce((sum, { amount }) => sum + amount, 0n) === call.bond + call.amount);
+  check(good, `${shows}: ${what}${again ? ' (judged again here)' : ''}\n         ${TESTNET.explorer}/tx/${tx}`);
 });
 check(CHEATS.every(({ title }) => transactions.some(({ what }) => what.endsWith(title))), `all ${CHEATS.length} cheats are there`);
 const noted = (who, shown) => transactions.some(({ program: name, shows }) => name === who && shown(shows));

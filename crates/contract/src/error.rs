@@ -32,6 +32,8 @@ pub enum Error {
     TokenTookAFee = 17,
     /// Another pact has this number: choose a different one.
     NumberTaken = 18,
+    /// Long claims need both a bond and a contest window, long enough to compute an answer.
+    BadContestWindow = 19,
 
     // Life of a pact
     PactNotFound = 20,
@@ -79,4 +81,33 @@ pub enum Error {
 
     /// Nothing is waiting for this account.
     NothingToWithdraw = 50,
+
+    // Long claims
+    /// The terms of this pact do not allow long claims.
+    NoLongClaims = 60,
+    LongClaimNotFound = 61,
+    /// Each run needs at least one slice, and a list has a largest size.
+    BadSliceCount = 62,
+    /// The piece of the list has the wrong length, or the list is complete already.
+    BadList = 63,
+    /// The time to send the list has passed.
+    ListTooLate = 64,
+    /// The list is not complete.
+    ListIncomplete = 65,
+    /// What was shown as the end of a run does not have the last fingerprint of its list.
+    WrongEnding = 66,
+    /// A run is not finished at the end of its list.
+    RunNotFinished = 67,
+    /// The two runs do not make a difference that is paid for.
+    NoDifference = 68,
+    /// This cannot be done to a long claim at this stage.
+    WrongStage = 69,
+    /// The time to contest, or to announce it, has passed.
+    ContestTooLate = 70,
+    /// The proof of the slice is not made as it should.
+    BadProof = 71,
+    /// What was shown is not what the slice starts from.
+    WrongStart = 72,
+    /// The slice uses a page of memory that was not shown.
+    PageMissing = 73,
 }

@@ -1,4 +1,4 @@
-// Page 2: one GIF file, read by both versions, and the automatic hunter.
+// Page 3: one GIF file, read by both versions, and the automatic hunter.
 import { Bench, MAX_INPUT } from '../js/machine.mjs';
 import { $, count, duration, el, fetchBytes } from './dom.js';
 import { readOut } from './gif-readout.js';
@@ -91,7 +91,7 @@ export class PicturesPage {
     }
     const input = this.#file;
     const duel = this.#bench.judge(input);
-    const { verdict, difference, large } = duel;
+    const { verdict, difference, large, long } = duel;
     const answered = !['OriginalOutOfMemory', 'OriginalCrashed', 'OriginalTooLong', 'OutOfScope'].includes(duel.verdict);
     const sides = answered ? [readOut(duel.original), readOut(duel.rewrite)] : [null, null];
 
@@ -120,7 +120,8 @@ export class PicturesPage {
     $('.twin-name', root).textContent = this.#twin === 'published' ? 'giflib-rs 6.1.3, in Rust' : 'giflib-rs corrected, in Rust';
     for (const button of root.querySelectorAll('[data-twin]')) button.setAttribute('aria-pressed', button.dataset.twin === this.#twin);
     for (const button of root.querySelectorAll('[data-file]')) button.setAttribute('aria-pressed', button.dataset.file === this.#name);
-    this.#coupon.fill({ pair: this.#pair(), input, verdict, difference, large });
+    const bench = this.#bench;
+    this.#coupon.fill({ pair: this.#pair(), input, verdict, difference, large, long, runs: async () => bench.longRuns(input) });
   }
 
   #pair() {

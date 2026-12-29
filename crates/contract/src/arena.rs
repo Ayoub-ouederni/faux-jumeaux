@@ -1,13 +1,16 @@
-//! Memory for the two simulated computers.
+//! Memory for the simulated computer. There is room for a single one: the two programs take turns.
 
-use faux_jumeaux_machine::Memory;
+use faux_jumeaux_machine::{slice::MAX_SIBLINGS, Memory, MAX_OUTPUT};
 
 use crate::MAX_INPUT;
 
 pub struct Arena {
-    pub original: Memory,
-    pub rewrite: Memory,
+    pub memory: Memory,
+    /// What the original wrote, while the rewrite runs.
+    pub expected: [u8; MAX_OUTPUT],
     pub input: [u8; MAX_INPUT],
+    /// Fingerprints shown to contest a long claim.
+    pub siblings: [u8; 32 * MAX_SIBLINGS],
 }
 
 /// Lends a blank arena.
@@ -17,8 +20,12 @@ pub struct Arena {
 /// static is blank at the start of every call; it can be lent only once per call.
 #[cfg(target_family = "wasm")]
 pub fn with_arena<T>(work: impl FnOnce(&mut Arena) -> T) -> T {
-    static mut ARENA: Arena =
-        Arena { original: Memory::EMPTY, rewrite: Memory::EMPTY, input: [0; MAX_INPUT] };
+    static mut ARENA: Arena = Arena {
+        memory: Memory::EMPTY,
+        expected: [0; MAX_OUTPUT],
+        input: [0; MAX_INPUT],
+        siblings: [0; 32 * MAX_SIBLINGS],
+    };
     static mut LENT: bool = false;
     // SAFETY: contracts have a single thread, and `LENT` makes sure that no second reference is ever
     // created, even through a nested call.

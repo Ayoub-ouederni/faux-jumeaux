@@ -2,12 +2,15 @@
 //! numbers and buffers. `js/machine.mjs` is the other half.
 //!
 //! Usage: write a program at `program_buffer(side)` and call `load`; write an input at
-//! `input_buffer()`; call `duel`; read the results of each side.
+//! `input_buffer()`; call `duel`; read the results of each side. For runs too long to be judged in one go,
+//! see `trace.rs`.
 #![cfg_attr(target_family = "wasm", no_std)]
 #![cfg(target_family = "wasm")]
 
+mod trace;
+
 use faux_jumeaux_machine::{
-    duel as run_duel, Image, Limits, Machine, Memory, HEADER_LEN, MAX_INPUT, MAX_PROGRAM,
+    run_original, run_rewrite, Image, Limits, Machine, Memory, Original, HEADER_LEN, MAX_INPUT, MAX_PROGRAM,
 };
 
 /// Returned by [`duel`] when the total number of steps was not enough to decide.
@@ -19,6 +22,7 @@ struct Side {
     image: Option<Image>,
     memory: Memory,
     steps: u32,
+    pages: u32,
     exit_code: u32,
     output_len: usize,
 }
@@ -30,6 +34,7 @@ impl Side {
         image: None,
         memory: Memory::EMPTY,
         steps: 0,
+        pages: 0,
         exit_code: 0,
         output_len: 0,
     };
@@ -88,21 +93,33 @@ pub extern "C" fn load(side: usize, file_len: usize) -> u32 {
 
 /// Runs both programs. Returns the number of the [`faux_jumeaux_machine::Verdict`], or 255.
 #[no_mangle]
-pub extern "C" fn duel(input_len: usize, original_steps: u32, total_steps: u32) -> u32 {
+pub extern "C" fn duel(input_len: usize, original_steps: u32, total_steps: u32, memory_factor: u32) -> u32 {
     let Bench { sides: [a, b], input } = unsafe { bench() };
     let input = &input[..input_len];
+    let limits = Limits { original: original_steps, total: total_steps, memory_factor };
+    (b.steps, b.pages, b.exit_code, b.output_len) = (0, 0, 0, 0);
+
     let (memory, image) = a.rewind();
-    let mut original = Machine::start(memory, &image, input);
+    let mut machine = Machine::start(memory, &image, input);
+    let first_half = run_original(&mut machine, limits);
+    (a.steps, a.pages, a.exit_code, a.output_len) = results(&machine);
+    match first_half {
+        Err(_) => return DOES_NOT_FIT,
+        Ok(Some(no_verdict)) => return no_verdict as u32,
+        Ok(None) => {}
+    }
+
+    let output = a.memory.output(a.output_len);
+    let original = Original { steps: a.steps, pages: a.pages, exit_code: a.exit_code, output };
     let (memory, image) = b.rewind();
-    let mut rewrite = Machine::start(memory, &image, input);
-
-    let limits = Limits { original: original_steps, total: total_steps };
-    let verdict = run_duel(&mut original, &mut rewrite, limits);
-
-    let [of_a, of_b] = [&original, &rewrite].map(|m| (m.steps(), m.exit_code(), m.output_len()));
-    (a.steps, a.exit_code, a.output_len) = of_a;
-    (b.steps, b.exit_code, b.output_len) = of_b;
+    let mut machine = Machine::start(memory, &image, input);
+    let verdict = run_rewrite(&mut machine, original, limits);
+    (b.steps, b.pages, b.exit_code, b.output_len) = results(&machine);
     verdict.map_or(DOES_NOT_FIT, |verdict| verdict as u32)
+}
+
+fn results(machine: &Machine) -> (u32, u32, u32, usize) {
+    (machine.steps(), machine.pages_written(), machine.exit_code(), machine.output_len())
 }
 
 /// Runs only the program of `side`. Returns the number of the [`faux_jumeaux_machine::Stop`].
@@ -113,14 +130,26 @@ pub extern "C" fn run(side: usize, input_len: usize, steps: u32) -> u32 {
     let (memory, image) = side.rewind();
     let mut machine = Machine::start(memory, &image, &input[..input_len]);
     let stop = machine.run(steps);
-    let results = (machine.steps(), machine.exit_code(), machine.output_len());
-    (side.steps, side.exit_code, side.output_len) = results;
+    (side.steps, side.pages, side.exit_code, side.output_len) = results(&machine);
     stop as u32
 }
 
 #[no_mangle]
 pub extern "C" fn steps(side: usize) -> u32 {
     unsafe { bench() }.sides[side].steps
+}
+
+/// Instructions of both programs that ran at least once since they were loaded.
+#[no_mangle]
+pub extern "C" fn reached() -> u32 {
+    let sides = &unsafe { bench() }.sides;
+    sides.iter().filter_map(|side| side.image.map(|image| side.memory.instructions_reached(&image))).sum()
+}
+
+/// Pages of 1 KB the program wrote to.
+#[no_mangle]
+pub extern "C" fn pages(side: usize) -> u32 {
+    unsafe { bench() }.sides[side].pages
 }
 
 #[no_mangle]

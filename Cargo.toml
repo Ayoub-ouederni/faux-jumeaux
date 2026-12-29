@@ -11,6 +11,7 @@ repository = "https://github.com/Ayoub-ouederni/faux-jumeaux"
 [workspace.dependencies]
 faux-jumeaux-machine = { path = "crates/machine" }
 soroban-sdk = "=30.1.0"
+sha2 = { version = "=0.10.9", default-features = false }
 
 [profile.release]
 opt-level = 3

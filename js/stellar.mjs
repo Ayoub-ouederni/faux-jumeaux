@@ -22,6 +22,10 @@ export const XLM = Asset.native().contractId(TESTNET.passphrase);
 export const ONE = 10_000_000n;
 /** Steps both programs may use together in one transaction, as in crates/contract/src/lib.rs. */
 export const STEPS_PER_TRANSACTION = 1_100_000;
+/** Ledgers to reveal a claim or to show a contest committed at the last moment, and fingerprints per call. Same file. */
+export const REVEAL_GRACE = 120;
+const RECORDS_PER_ENTRY = 1_024;
+const RECORD = 32;
 /** Seconds between two ledgers. */
 export const LEDGER_SECONDS = 5;
 
@@ -39,6 +43,7 @@ export const ERRORS = {
   16: ['SameProgram', 'The original and the rewrite are the same program.'],
   17: ['TokenTookAFee', 'The token delivered less than the amount asked.'],
   18: ['NumberTaken', 'Another pact has this number: choose a different one.'],
+  19: ['BadContestWindow', 'Long claims need both a bond and a contest window, long enough to compute an answer.'],
   20: ['PactNotFound', 'There is no pact with this number.'],
   21: ['PactNotAccepted', 'The author of the rewrite has not accepted this pact yet.'],
   22: ['PactAlreadyAccepted', 'This pact was accepted: it can no longer be cancelled or accepted again.'],
@@ -60,6 +65,20 @@ export const ERRORS = {
   44: ['NothingToSettle', 'No difference is waiting to be paid for.'],
   45: ['TooEarlyToSettle', 'An earlier trial may still succeed.'],
   50: ['NothingToWithdraw', 'Nothing is waiting for this account.'],
+  60: ['NoLongClaims', 'The terms of this pact do not allow long claims.'],
+  61: ['LongClaimNotFound', 'There is no long claim with this number.'],
+  62: ['BadSliceCount', 'Each run needs at least one slice, and a list has a largest size.'],
+  63: ['BadList', 'This piece of the list has the wrong length, or the list is complete already.'],
+  64: ['ListTooLate', 'The time to send the list has passed.'],
+  65: ['ListIncomplete', 'The list is not complete.'],
+  66: ['WrongEnding', 'This end of a run does not have the last fingerprint of its list.'],
+  67: ['RunNotFinished', 'A run is not finished at the end of its list.'],
+  68: ['NoDifference', 'The two runs do not make a difference that is paid for.'],
+  69: ['WrongStage', 'This cannot be done to a long claim at this stage.'],
+  70: ['ContestTooLate', 'The time to contest has passed.'],
+  71: ['BadProof', 'The proof of the slice is not made as it should.'],
+  72: ['WrongStart', 'What was shown is not what the slice starts from.'],
+  73: ['PageMissing', 'The slice uses a page of memory that was not shown.'],
 };
 
 /** The contract said no, and why. */
@@ -314,8 +333,10 @@ export class Chain {
   }
 
   /**
-   * What a past transaction called, and whether it succeeded. Undefined if the network has no trace of it.
-   * @returns {Promise<{ successful: boolean, contract: string, method: string, args: any[] } | undefined>}
+   * What a past transaction called, whether it succeeded, and the payments it made. Undefined if the network has
+   * no trace of it.
+   * @returns {Promise<{ successful: boolean, contract: string, method: string, args: any[],
+   *   payments: { from: string, to: string, amount: bigint }[] } | undefined>}
    */
   async past(transaction) {
     const url = `${this.network.horizon}/transactions/${transaction}/operations`;
@@ -324,7 +345,49 @@ export class Chain {
     if (!answer.ok) throw new NetworkTrouble(`horizon answers ${answer.status}`);
     const [operation] = (await answer.json())._embedded.records;
     const [contract, method, ...args] = (operation.parameters ?? []).map(({ value }) => decode(xdr.ScVal.fromXDR(value, 'base64')));
-    return { successful: operation.transaction_successful, contract, method, args };
+    const payments = (operation.asset_balance_changes ?? []).filter(({ type }) => type === 'transfer')
+      .map(({ from, to, amount }) => ({ from, to, amount: BigInt(amount.replace('.', '')) }));
+    return { successful: operation.transaction_successful, contract, method, args, payments };
+  }
+
+  /** Something a contract keeps. Undefined if it is not there, or no longer. */
+  async kept(contract, key, durability) {
+    try {
+      const entry = await this.#ask((server) => server.getContractData(contract, key, durability));
+      return decode(entry.val.contractData.val);
+    } catch (error) {
+      if (error?.code === 404) return undefined;
+      throw error;
+    }
+  }
+
+  /**
+   * What a contract has announced: every event whose name is in `names`, from the first ledger the servers remember
+   * (a week ago) or after the `cursor` of the last answer.
+   * @param {Record<string, number>} names how many topics each of them has, besides its name
+   * @returns {Promise<{ events: { name: string, topics: any[], data: any, ledger: number }[], cursor: string }>}
+   */
+  async events(contract, names, cursor) {
+    const topics = Object.entries(names).map(([name, count]) =>
+      [nativeToScVal(name, { type: 'symbol' }).toXDR('base64'), ...Array.from({ length: count }, () => '*')]);
+    const filters = [{ type: 'contract', contractIds: [contract], topics }];
+    const events = [];
+    for (;;) {
+      const page = await this.#ask(async (server) => {
+        // Servers forget at their own pace: a little margin.
+        const start = cursor ? { cursor } : { startLedger: (await server.getHealth()).oldestLedger + 60 };
+        return server.getEvents({ ...start, filters, limit: 1_000 });
+      });
+      for (const { topic, value, ledger } of page.events) {
+        const [name, ...rest] = topic.map(decode);
+        events.push({ name, topics: rest, data: decode(value), ledger });
+      }
+      // A cursor starts with the place of a ledger, in its 32 upper bits. A server only looks so far in one answer.
+      const reached = Number(BigInt(page.cursor.split('-')[0]) >> 32n);
+      const stuck = page.cursor === cursor;
+      cursor = page.cursor;
+      if (stuck || reached >= page.latestLedger) return { events, cursor };
+    }
   }
 
   /** Balance of an account in a token, in the smallest unit. */
@@ -353,6 +416,13 @@ export const fromHex = (text) => Uint8Array.from(text.match(/../g) ?? [], (pair)
 export const nameOf = (file) => hex(hash(file));
 export const randomBytes = () => crypto.getRandomValues(new Uint8Array(32));
 
+/** Whole numbers as the contract hashes them. */
+function bigEndian(value, length) {
+  const view = new DataView(new ArrayBuffer(length));
+  for (let i = length, rest = BigInt(value); i > 0; rest >>= 8n) view.setUint8(--i, Number(rest & 255n));
+  return new Uint8Array(view.buffer);
+}
+const join = (parts) => Uint8Array.from(parts.flatMap((part) => [...part]));
 const revealed = (id, hunter, salt, input) => [u64(id), address(hunter), bytes(salt), bytes(input)];
 const u32 = (value) => nativeToScVal(value, { type: 'u32' });
 const u64 = (value) => nativeToScVal(BigInt(value), { type: 'u64' });
@@ -361,9 +431,13 @@ const address = (value) => Address.fromString(value).toScVal();
 /** Same fields as `Terms` in crates/contract/src/types.rs. */
 const TERMS = {
   client: 'address', author: 'address', token: 'address', amount: 'i128', hunter_share: 'u32',
-  original: 'bytes', rewrite: 'bytes', max_steps: 'u32', claim_window: 'u32', reveal_delay: 'u32',
-  trial_window: 'u32', about: 'string',
+  original: 'bytes', rewrite: 'bytes', max_steps: 'u32', memory_factor: 'u32', claim_window: 'u32', reveal_delay: 'u32',
+  trial_window: 'u32', bond: 'i128', contest_window: 'u32', about: 'string',
 };
+/** No memory clause, and no long claims. */
+const PLAIN = { memory_factor: 0, bond: 0n, contest_window: 0 };
+/** The most a pact allows, a billion steps. That many only fit in a long claim, so it needs a bond and a window. */
+export const BILLION = { max_steps: 1_000_000_000, trial_window: 2_160 };
 
 /** One deployed Faux Jumeaux contract. Every method that changes something takes the keypair that pays. */
 export class FauxJumeaux {
@@ -391,17 +465,24 @@ export class FauxJumeaux {
     return (await this.#view(source, 'has_program', bytes(name))).value;
   }
 
+  /** The file of a published program, from its name. */
+  async program(name) {
+    const file = await this.chain.kept(this.id, nativeToScVal(['Program', fromHex(name)], { type: ['symbol', 'bytes'] }), 'persistent');
+    if (!file) throw new Refused(3);
+    return Uint8Array.from(file);
+  }
+
   /** What the contract would rule, for free. */
-  async duel(source, original, rewrite, input, maxSteps = 1_100_000) {
-    const { value, cost } =
-      await this.#view(source, 'duel', bytes(original), bytes(rewrite), bytes(input), u32(maxSteps));
+  async duel(source, original, rewrite, input, maxSteps = 1_100_000, memoryFactor = 0) {
+    const { value, cost } = await this.#view(
+      source, 'duel', bytes(original), bytes(rewrite), bytes(input), u32(maxSteps), u32(memoryFactor));
     return { report: readReport(value), cost };
   }
 
   /** The same, in a transaction, so that anybody can see the answer of the contract. */
-  async duelOnLedger(keypair, original, rewrite, input, maxSteps = 1_100_000) {
-    const { value, ...result } =
-      await this.#send(keypair, 'duel', bytes(original), bytes(rewrite), bytes(input), u32(maxSteps));
+  async duelOnLedger(keypair, original, rewrite, input, maxSteps = 1_100_000, memoryFactor = 0) {
+    const { value, ...result } = await this.#send(
+      keypair, 'duel', bytes(original), bytes(rewrite), bytes(input), u32(maxSteps), u32(memoryFactor));
     return { ...result, report: readReport(value) };
   }
 
@@ -415,7 +496,8 @@ export class FauxJumeaux {
   }
 
   /** Proposes a pact under a number nobody uses yet. The value is this number. */
-  async propose(keypair, terms) {
+  async propose(keypair, wanted) {
+    const terms = { ...PLAIN, ...wanted };
     const type = Object.fromEntries(Object.entries(TERMS).map(([field, kind]) => [field, ['symbol', kind]]));
     const plain = Object.fromEntries(Object.keys(TERMS).map((field) => {
       if (terms[field] === undefined) throw new Error(`the terms need "${field}"`);
@@ -443,13 +525,10 @@ export class FauxJumeaux {
 
   /** What to announce before showing `input`. Must match `commitment` in crates/contract/src/claims.rs. */
   commitment(id, hunter, salt, input) {
-    const number = new Uint8Array(8);
-    new DataView(number.buffer).setBigUint64(0, BigInt(id));
-    const parts = [
+    return hash(join([
       new TextEncoder().encode('faux-jumeaux/claim/1'),
-      address(this.id).toXDR(), number, address(hunter).toXDR(), salt, hash(input),
-    ];
-    return hash(Uint8Array.from(parts.flatMap((part) => [...part])));
+      address(this.id).toXDR(), bigEndian(id, 8), address(hunter).toXDR(), salt, hash(input),
+    ]));
   }
 
   commit(keypair, id, commitment) {
@@ -501,22 +580,7 @@ export class FauxJumeaux {
    */
   async claim(keypair, id, input, { delay, onProgress = () => {} } = {}) {
     const hunter = keypair.publicKey();
-    const wanted = delay ?? (await this.pact(hunter, id)).reveal_delay;
-    const announce = async () => {
-      const salt = randomBytes();
-      onProgress({ stage: 'committing' });
-      const committed = await this.commit(keypair, id, this.commitment(id, hunter, salt, input)).catch(async (error) => {
-        if (error.reason !== 'AlreadyCommitted') throw error;
-        // Somebody saw it go by and recorded it first. That changes nothing: it still only works for this hunter.
-        return { ledger: await this.chain.ledger() };
-      });
-      onProgress({ stage: 'committed', ...committed });
-      await this.chain.waitForLedger(committed.ledger + wanted, (now) =>
-        onProgress({ stage: 'waiting', left: Math.max(0, committed.ledger + wanted - now) }));
-      return salt;
-    };
-
-    const salt = await announce();
+    const salt = await this.#announce(keypair, id, input, delay, onProgress);
     try {
       onProgress({ stage: 'revealing' });
       const revealed = await this.#patiently(() => this.reveal(keypair, id, hunter, salt, input));
@@ -546,6 +610,100 @@ export class FauxJumeaux {
     }
   }
 
+  /** Commits a claim and waits until it can be shown. Returns its salt. */
+  async #announce(keypair, id, input, delay, onProgress) {
+    const hunter = keypair.publicKey();
+    const wanted = delay ?? (await this.pact(hunter, id)).reveal_delay;
+    const salt = randomBytes();
+    onProgress({ stage: 'committing' });
+    const committed = await this.commit(keypair, id, this.commitment(id, hunter, salt, input)).catch(async (error) => {
+      if (error.reason !== 'AlreadyCommitted') throw error;
+      // Somebody saw it go by and recorded it first. That changes nothing: it still only works for this hunter.
+      return { ledger: await this.chain.ledger() };
+    });
+    onProgress({ stage: 'committed', ...committed });
+    await this.chain.waitForLedger(committed.ledger + wanted, (now) =>
+      onProgress({ stage: 'waiting', left: Math.max(0, committed.ledger + wanted - now) }));
+    return salt;
+  }
+
+  /**
+   * Makes a long claim, up to the moment when anybody may contest it. `runs` comes from `Bench.longRuns`.
+   * The value is the number of the claim; `settleLong` ends it, once nobody can contest any more.
+   */
+  async claimLong(keypair, id, input, runs, { delay, onProgress = () => {} } = {}) {
+    const salt = await this.#announce(keypair, id, input, delay, onProgress);
+    onProgress({ stage: 'opening' });
+    const slices = runs.map(({ records }) => u32(records.length));
+    const opened = await this.#patiently(() =>
+      this.#send(keypair, 'long_open', ...revealed(id, keypair.publicKey(), salt, input), ...slices));
+    const claim = opened.value;
+    onProgress({ stage: 'opened', ...opened, claim });
+    const list = runs.flatMap(({ records }) => records);
+    for (let sent = 0; sent < list.length; sent += RECORDS_PER_ENTRY) {
+      const part = join(list.slice(sent, sent + RECORDS_PER_ENTRY));
+      const listed = await this.#send(keypair, 'long_list', u64(id), u32(claim), bytes(part));
+      onProgress({ stage: 'listed', ...listed, listed: listed.value, of: list.length });
+    }
+    const endings = runs.map(({ ending }) => bytes(ending));
+    const { value, ...answered } = await this.#send(keypair, 'long_answer', u64(id), u32(claim), ...endings);
+    const report = readReport(value);
+    onProgress({ stage: 'answered', ...answered, report });
+    return { ...answered, value: claim, report };
+  }
+
+  async longClaim(source, id, claim) {
+    return readLongClaim((await this.#view(source, 'long_claim', u64(id), u32(claim))).value);
+  }
+
+  /** What anybody needs to check a long claim: its input, and the fingerprints of both runs. */
+  async longEvidence(id, claim, [originals, rewrites]) {
+    const kept = (kind, ...rest) => this.chain.kept(
+      this.id, nativeToScVal([kind, BigInt(id), claim, ...rest], { type: ['symbol', 'u64', 'u32', ...rest.map(() => 'u32')] }), 'temporary');
+    const entries = Array.from({ length: Math.ceil((originals + rewrites) / RECORDS_PER_ENTRY) }, (_, i) => i);
+    const [input, ...parts] = await Promise.all([kept('LongInput'), ...entries.map((entry) => kept('LongList', entry))]);
+    if ([input, ...parts].includes(undefined)) throw new Error('this long claim is too old: what it showed is no longer kept');
+    const records = parts.flatMap((part) =>
+      Array.from({ length: part.length / RECORD }, (_, i) => Uint8Array.from(part.subarray(i * RECORD, (i + 1) * RECORD))));
+    return { input: Uint8Array.from(input), lists: [records.slice(0, originals), records.slice(originals)] };
+  }
+
+  /** What to announce before contesting a slice. Must match `commitment` in crates/contract/src/long.rs. */
+  contestCommitment(id, claim, challenger, salt, slice) {
+    return hash(join([
+      new TextEncoder().encode('faux-jumeaux/contest/1'),
+      address(this.id).toXDR(), bigEndian(id, 8), bigEndian(claim, 4), address(challenger).toXDR(), salt, bigEndian(slice, 4),
+    ]));
+  }
+
+  /** Contests one slice of a long claim, as found by `Bench.findLie`. The value says whether it was false. */
+  async contest(keypair, id, claim, { slice, proof }, { delay, onProgress = () => {} } = {}) {
+    const [challenger, salt] = [keypair.publicKey(), randomBytes()];
+    const wanted = delay ?? (await this.pact(challenger, id)).reveal_delay;
+    onProgress({ stage: 'committing' });
+    const announced = await this.#send(
+      keypair, 'contest_commit', u64(id), u32(claim), bytes(this.contestCommitment(id, claim, challenger, salt, slice)));
+    onProgress({ stage: 'committed', ...announced });
+    await this.chain.waitForLedger(announced.ledger + wanted);
+    const replayed = await this.#patiently(() => this.#send(
+      keypair, 'contest', u64(id), u32(claim), address(challenger), bytes(salt), u32(slice), bytes(proof)));
+    onProgress({ stage: 'replayed', ...replayed, wasFalse: replayed.value });
+    return replayed;
+  }
+
+  /** Last ledger at which a long claim can still be proven false. */
+  static contestsEnd({ contestUntil }, { reveal_delay: delay }) {
+    return contestUntil + delay + REVEAL_GRACE;
+  }
+
+  settleLong(keypair, id, claim) {
+    return this.#send(keypair, 'long_settle', u64(id), u32(claim));
+  }
+
+  withdrawLong(keypair, id, claim) {
+    return this.#send(keypair, 'long_withdraw', u64(id), u32(claim));
+  }
+
   /** Servers may still be one ledger behind the one that said it was time. */
   async #patiently(call) {
     for (let attempt = 0; ; attempt++) {
@@ -571,8 +729,8 @@ export class FauxJumeaux {
   }
 }
 
-const answer = ({ steps, exit_code, output_len, output }) =>
-  ({ steps, exitCode: exit_code, outputLength: output_len, output: hex(output) });
+const answer = ({ steps, pages, exit_code, output_len, output }) =>
+  ({ steps, pages, exitCode: exit_code, outputLength: output_len, output: hex(output) });
 
 /** `side` says which program is running, and `steps` how far it is, unless there is a `report`. */
 function readTrial({ hunter, input, expires, waits_until, stage: [stage, ...rest] }) {
@@ -580,6 +738,18 @@ function readTrial({ hunter, input, expires, waits_until, stage: [stage, ...rest
   if (stage === 'Ruled') return { ...trial, report: readReport(rest[0]) };
   if (stage === 'Rewrite') return { ...trial, side: 1, original: answer(rest[0]), steps: rest[1] };
   return { ...trial, side: 0, steps: rest[0] };
+}
+
+/** `slice` is the one that was proven false, if there is one. */
+function readLongClaim({ stage: [stage, ...rest], ...claim }) {
+  const answered = stage === 'Answered' || stage === 'Upheld';
+  return {
+    hunter: claim.hunter, input: hex(claim.input), slices: [claim.original_slices, claim.rewrite_slices], listed: claim.listed,
+    listUntil: claim.list_until, waitsUntil: claim.waits_until, expires: claim.expires, stage,
+    ...(answered && { report: readReport(rest[0]) }),
+    ...(stage === 'Answered' && { contestUntil: rest[1] }),
+    ...(stage === 'Refuted' && { slice: rest[0] }),
+  };
 }
 
 function readReport(report) {

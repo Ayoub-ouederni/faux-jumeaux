@@ -1,22 +1,30 @@
 // The visitor's throwaway accounts, and the pacts opened for them on the test network.
+import { lieAbout } from '../js/liar.mjs';
 import { PROGRAMS, install, isInstalled, publishAll } from '../js/setup.mjs';
-import { Chain, FauxJumeaux, Keypair, ONE, TESTNET, XLM, nameOf } from '../js/stellar.mjs';
+import { Chain, FauxJumeaux, Keypair, LEDGER_SECONDS, ONE, TESTNET, XLM, nameOf } from '../js/stellar.mjs';
 import { fetchBytes, short } from './dom.js';
 
 export const PRIZE = 100n * ONE;
 /** Half for whoever finds a difference, half back to the client. */
 export const HUNTER_SHARE = 5_000;
 export const REWARD = (PRIZE * BigInt(HUNTER_SHARE)) / 10_000n;
+/** What a hunter puts down with a long claim, and the ledgers others have to contest it: here two minutes. */
+export const BOND = 20n * ONE;
+const CONTEST_WINDOW = 24;
 const MAX_STEPS = 10_000_000;
 const DAY = 17_280;
 
-/** Three people play a pact: here the visitor is the hunter, and the page plays the two others. */
+/** Three people play a pact: here the visitor is the hunter, and the page plays the two others, and a liar. */
 const ROLES = ['hunter', 'client', 'author'];
+const EVERYBODY = [...ROLES, 'liar'];
 
 export class Purse extends EventTarget {
   chain = new Chain(TESTNET);
   #record;
   #accounts;
+  #liar;
+  /** Money that comes later: how much, and when. */
+  #pending = new Set();
   #contract;
   /** Open pacts, as promises, by the names of their two programs. */
   #pacts = new Map();
@@ -25,7 +33,7 @@ export class Purse extends EventTarget {
     super();
     this.#record = record;
     // Test money only: these keys are worth nothing, and are forgotten with the tab.
-    this.keys = Object.fromEntries(ROLES.map((role) => {
+    this.keys = Object.fromEntries(EVERYBODY.map((role) => {
       const kept = sessionStorage.getItem(`faux-jumeaux/${role}`);
       const pair = kept ? Keypair.fromSecret(kept) : Keypair.random();
       sessionStorage.setItem(`faux-jumeaux/${role}`, pair.secret());
@@ -86,12 +94,12 @@ export class Purse extends EventTarget {
 
   /**
    * A pact about two programs, open for claims. Reuses the last one until somebody is paid.
-   * @param {{ original: Uint8Array, rewrite: Uint8Array, about: string }} pair
+   * @param {{ original: Uint8Array, rewrite: Uint8Array, about: string, terms?: object }} pair
    */
   pact(pair) {
     const key = `${nameOf(pair.original)}/${nameOf(pair.rewrite)}`;
     if (!this.#pacts.has(key)) {
-      const opening = this.openPact(pair).catch((error) => {
+      const opening = this.openPact(pair, pair.terms).catch((error) => {
         this.#pacts.delete(key);
         throw error;
       });
@@ -114,10 +122,11 @@ export class Purse extends EventTarget {
       if (!(await contract.hasProgram(client.publicKey(), nameOf(file)))) missing.push([`${short(nameOf(file))}`, file]);
     }
     await publishAll(contract, client, Object.fromEntries(missing), ({ what, ...result }) => this.wire(what, result));
+    const { reveal_delay = 1 } = terms;
     const agreed = {
       client: client.publicKey(), author: author.publicKey(), token: XLM, amount: PRIZE,
       hunter_share: HUNTER_SHARE, original: nameOf(original), rewrite: nameOf(rewrite), max_steps: MAX_STEPS,
-      claim_window: DAY, reveal_delay: 1, trial_window: 300, about, ...terms,
+      claim_window: DAY, trial_window: 300, bond: BOND, contest_window: CONTEST_WINDOW + reveal_delay, about, ...terms, reveal_delay,
     };
     const proposed = await contract.propose(client, agreed);
     const id = proposed.value;
@@ -152,5 +161,87 @@ export class Purse extends EventTarget {
     if (result.report.difference) this.forget(id);
     await this.refresh();
     return { ...result, pact: id };
+  }
+
+  /**
+   * The same for a run no trial could follow. The contract believes the visitor, unless somebody proves them
+   * wrong: `collected` is the promise of what happens when the time is up.
+   * @param {() => Promise<object[]>} runs computes what `Bench.longRuns` returns
+   */
+  async claimLong(pair, input, runs, onProgress) {
+    onProgress({ stage: 'opening-pact' });
+    const [id, both] = await Promise.all([this.pact(pair), runs()]);
+    onProgress({ stage: 'pact', pact: id });
+    const contract = await this.contract();
+    const { hunter } = this.keys;
+    const answered = await contract.claimLong(hunter, id, input, both, {
+      delay: 1, onProgress: (progress) => this.#tellLong(id, 'you', progress, onProgress),
+    });
+    // Its money is taken, as far as the visitor is concerned: the next claim needs another pact.
+    this.forget(id);
+    await this.refresh();
+    const claim = await contract.longClaim(this.address, id, answered.value);
+    const end = FauxJumeaux.contestsEnd(claim, { reveal_delay: 1 });
+    const seconds = Math.max(0, end + 1 - (await this.chain.ledger())) * LEDGER_SECONDS;
+    const until = new Date(Date.now() + seconds * 1000);
+    return { ...answered, pact: id, until, collected: this.#collect(contract, id, answered.value, end, until) };
+  }
+
+  async #collect(contract, id, claim, end, until) {
+    const pending = { amount: REWARD, until };
+    const tell = () => this.dispatchEvent(new CustomEvent('pending', { detail: [...this.#pending] }));
+    this.#pending.add(pending);
+    tell();
+    try {
+      await this.chain.waitForLedger(end + 1);
+      return await this.#settle(contract, id, claim);
+    } finally {
+      this.#pending.delete(pending);
+      tell();
+    }
+  }
+
+  async #settle(contract, id, claim) {
+    const settled = await contract.settleLong(this.keys.hunter, id, claim);
+    this.wire(`Pact No. ${id}: nobody contested, ${Number(REWARD / ONE)} XLM paid and ${Number(BOND / ONE)} given back`, settled);
+    await this.refresh();
+    return settled;
+  }
+
+  #tellLong(id, who, progress, onProgress) {
+    const news = {
+      committed: 'a sealed claim is on the ledger',
+      opened: `long claim No. ${progress.claim}, with ${Number(BOND / ONE)} XLM put down by ${who}`,
+      listed: `${progress.listed?.toLocaleString('en-US')} of ${progress.of?.toLocaleString('en-US')} fingerprints listed`,
+      answered: 'the claim is complete, and anybody may contest it',
+    }[progress.stage];
+    if (news) this.wire(`Pact No. ${id}: ${news}`, progress);
+    onProgress(progress);
+  }
+
+  /** Has somebody else claim that two programs differ, although they do not. */
+  async lie(pair, input, runs, onProgress) {
+    onProgress({ stage: 'opening-pact' });
+    const { liar } = this.keys;
+    this.#liar ??= this.chain.fund(liar.publicKey()).catch((error) => {
+      this.#liar = undefined;
+      throw error;
+    });
+    const [id, both] = await Promise.all([this.pact(pair), runs(), this.#liar]);
+    const contract = await this.contract();
+    const from = Math.floor(Math.random() * both[1].records.length);
+    const { value: claim } = await contract.claimLong(liar, id, input, lieAbout(both, from), {
+      delay: 1, onProgress: (progress) => this.#tellLong(id, 'the liar', progress, onProgress),
+    });
+    return { contract, id, claim, slices: both.map(({ records }) => records.length) };
+  }
+
+  /** Contests a slice, as found by `Bench.findLie`. */
+  async expose({ contract, id, claim }, found, onProgress) {
+    const replayed = await contract.contest(this.keys.hunter, id, claim, found, { delay: 1, onProgress });
+    this.wire(`Pact No. ${id}: the contract replayed slice ${(found.slice + 1).toLocaleString('en-US')}. ${replayed.value
+      ? `It was false: ${Number(BOND / ONE) / 2} XLM paid` : 'It was true'}`, replayed);
+    await this.refresh();
+    return replayed;
   }
 }

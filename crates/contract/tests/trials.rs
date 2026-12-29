@@ -3,7 +3,7 @@
 mod common;
 
 use common::{
-    asm::*, built, echo_but_on_42, echo_with, input, program, program_with_data, World, AMOUNT, DATA,
+    asm::*, built, echo_but_on_42, echo_with, fill, input, program, program_with_data, World, AMOUNT, DATA,
     DEADLINE, DELAY, WINDOW,
 };
 use faux_jumeaux::{Error, Report, Stage, Status, Verdict, REVEAL_GRACE};
@@ -58,15 +58,19 @@ fn slices(largest: u32) -> impl FnMut() -> u32 {
 
 /// Checks that a trial says exactly what a duel in one transaction says.
 fn same_as_in_one_go(original: &[u8], rewrite: &[u8], input: &[u8], largest: u32, expected: Verdict) {
+    same_with_clause(0, original, rewrite, input, largest, expected);
+}
+
+fn same_with_clause(factor: u32, original: &[u8], rewrite: &[u8], input: &[u8], largest: u32, expected: Verdict) {
     let world = World::new();
     world.env.cost_estimate().disable_resource_limits();
     world.env.cost_estimate().budget().reset_unlimited();
     let mut terms = world.terms(original, rewrite);
-    terms.max_steps = 1_000_000;
+    (terms.max_steps, terms.memory_factor) = (1_000_000, factor);
     let pact = world.propose(&terms);
     world.contract.accept(&pact);
     let whole =
-        world.contract.duel(&terms.original, &terms.rewrite, &world.bytes(input), &terms.max_steps);
+        world.contract.duel(&terms.original, &terms.rewrite, &world.bytes(input), &terms.max_steps, &terms.memory_factor);
     assert_eq!(whole.verdict, expected);
 
     let trial = open_trial(&world, pact, &world.hunter, input);
@@ -105,6 +109,16 @@ fn every_verdict_survives_being_cut() {
     same_as_in_one_go(&endless, &echo(), &[42], 200_000, Verdict::OriginalTooLong);
 }
 
+/// The pages written before a cut still count after it.
+#[test]
+fn a_memory_clause_survives_being_cut() {
+    let uses = |pages| echo_but_on_42(&fill(pages));
+    let dodge = echo_but_on_42(&[addi(A7, 0, call::OUT_OF_MEMORY as i32), ECALL]);
+    same_with_clause(4, &uses(200), &uses(800), &[42], 500, Verdict::Same);
+    same_with_clause(4, &uses(200), &uses(804), &[42], 500, Verdict::RewriteTooHungry);
+    same_with_clause(4, &echo(), &dodge, &[42], 5, Verdict::RewriteTooHungry);
+}
+
 #[test]
 fn real_programs_survive_being_cut() {
     let (original, published, fixed) = (built("gif-original"), built("gif-published"), built("gif-fixed"));
@@ -126,7 +140,7 @@ fn cut_everywhere(code: &[u32], data: &[u8], expected_output: &[u8]) {
     same_as_in_one_go(&original, &rewrite, &[], 0, Verdict::Same);
     let world = World::new();
     let program = world.publish(&original);
-    let report = world.contract.duel(&program, &program, &world.bytes(&[]), &1_000);
+    let report = world.contract.duel(&program, &program, &world.bytes(&[]), &1_000, &0);
     let expected = world.env.crypto().sha256(&world.bytes(expected_output)).to_bytes();
     assert_eq!(report.original.output, expected);
 }

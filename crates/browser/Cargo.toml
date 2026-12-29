@@ -13,3 +13,4 @@ test = false
 
 [dependencies]
 faux-jumeaux-machine.workspace = true
+sha2.workspace = true

@@ -17,6 +17,8 @@ export function el(tag, properties = {}, ...children) {
 export const count = (number) => Number(number).toLocaleString('en-US');
 /** 1005000000n stroops: "100.50". */
 export const money = (amount) => (Number(amount) / 1e7).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/** 19:42 */
+export const clock = (date) => date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 export const short = (text) => `${text.slice(0, 4)}…${text.slice(-4)}`;
 /** 0.04: "less than a second". 12.3: "12 seconds". */
 export const duration = (seconds) => (seconds < 1 ? 'less than a second' : seconds < 1.5 ? 'one second' : `${seconds.toFixed(0)} seconds`);

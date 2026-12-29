@@ -81,96 +81,132 @@ pub(crate) mod op {
     pub const ILLEGAL: u8 = 46;
 }
 
+/// How the immediate value is spread over the instruction.
+mod form {
+    pub const NONE: u8 = 0;
+    /// Loads, `jalr`, arithmetic with a constant.
+    pub const I: u8 = 1;
+    /// A shift by a constant: only five bits count.
+    pub const SHIFT: u8 = 2;
+    pub const S: u8 = 3;
+    pub const B: u8 = 4;
+    pub const U: u8 = 5;
+    /// `auipc`: just a constant, once the address is known.
+    pub const U_PLUS_PC: u8 = 6;
+    pub const J: u8 = 7;
+}
+
+/// The operation and the form of an instruction.
+#[derive(Clone, Copy)]
+struct Kind(u8, u8);
+
+/// Which of four variants the seven highest bits select: 0, 32, 1, or none that exists.
+const VARIANTS: [u8; 128] = {
+    let mut variants = [3; 128];
+    (variants[0x00], variants[0x20], variants[0x01]) = (0, 1, 2);
+    variants
+};
+
+/// Every instruction, by its opcode, `funct3` and variant.
+///
+/// The network charges a function for all the code it holds, not for the branches it takes: a `match`
+/// here would be paid for in full by each instruction decoded. Looking up a table is ten times cheaper.
+const KINDS: [Kind; 1024] = {
+    use op::*;
+    let mut kinds = [Kind(ILLEGAL, form::NONE); 1024];
+    let mut n = 0;
+    while n < 1024 {
+        let (opcode, funct3, variant) = (n >> 5 << 2 | 3, n >> 2 & 7, n & 3);
+        kinds[n] = match (opcode, funct3, variant) {
+            (0x37, ..) => Kind(LUI, form::U),
+            (0x17, ..) => Kind(LUI, form::U_PLUS_PC),
+            (0x6f, ..) => Kind(JAL, form::J),
+            (0x67, 0, _) => Kind(JALR, form::I),
+            (0x63, 0, _) => Kind(BEQ, form::B),
+            (0x63, 1, _) => Kind(BNE, form::B),
+            (0x63, 4, _) => Kind(BLT, form::B),
+            (0x63, 5, _) => Kind(BGE, form::B),
+            (0x63, 6, _) => Kind(BLTU, form::B),
+            (0x63, 7, _) => Kind(BGEU, form::B),
+            (0x03, 0, _) => Kind(LB, form::I),
+            (0x03, 1, _) => Kind(LH, form::I),
+            (0x03, 2, _) => Kind(LW, form::I),
+            (0x03, 4, _) => Kind(LBU, form::I),
+            (0x03, 5, _) => Kind(LHU, form::I),
+            (0x23, 0, _) => Kind(SB, form::S),
+            (0x23, 1, _) => Kind(SH, form::S),
+            (0x23, 2, _) => Kind(SW, form::S),
+            (0x13, 0, _) => Kind(ADDI, form::I),
+            (0x13, 2, _) => Kind(SLTI, form::I),
+            (0x13, 3, _) => Kind(SLTIU, form::I),
+            (0x13, 4, _) => Kind(XORI, form::I),
+            (0x13, 6, _) => Kind(ORI, form::I),
+            (0x13, 7, _) => Kind(ANDI, form::I),
+            (0x13, 1, 0) => Kind(SLLI, form::SHIFT),
+            (0x13, 5, 0) => Kind(SRLI, form::SHIFT),
+            (0x13, 5, 1) => Kind(SRAI, form::SHIFT),
+            (0x33, 0, 0) => Kind(ADD, form::NONE),
+            (0x33, 0, 1) => Kind(SUB, form::NONE),
+            (0x33, 1, 0) => Kind(SLL, form::NONE),
+            (0x33, 2, 0) => Kind(SLT, form::NONE),
+            (0x33, 3, 0) => Kind(SLTU, form::NONE),
+            (0x33, 4, 0) => Kind(XOR, form::NONE),
+            (0x33, 5, 0) => Kind(SRL, form::NONE),
+            (0x33, 5, 1) => Kind(SRA, form::NONE),
+            (0x33, 6, 0) => Kind(OR, form::NONE),
+            (0x33, 7, 0) => Kind(AND, form::NONE),
+            (0x33, _, 2) => Kind(MUL + funct3 as u8, form::NONE),
+            // fence: nothing to order on a machine with a single thread
+            (0x0f, ..) => Kind(NOTHING, form::NONE),
+            (0x73, 0, 0) => Kind(ECALL, form::NONE),
+            _ => Kind(ILLEGAL, form::NONE),
+        };
+        n += 1;
+    }
+    kinds
+};
+
+/// Only in the table: decoded as an addition that has no effect.
+const NOTHING: u8 = 47;
+
 /// Decodes the instruction `word` found at address `pc`.
 pub(crate) fn decode(word: u32, pc: u32) -> Cell {
-    use op::*;
-
     let signed = word as i32;
-    let funct3 = (word >> 12) & 7;
-    let funct7 = word >> 25;
-    let rd = match (word >> 7) & 31 {
-        0 => DISCARD,
-        r => r as u8 * 4,
-    };
-    let rs1 = ((word >> 15) & 31) as u8 * 4;
-    let rs2 = ((word >> 20) & 31) as u8 * 4;
+    let variant = VARIANTS[(word >> 25) as usize] as u32;
+    let Kind(op, form) = KINDS[((word >> 2 & 31) << 5 | (word >> 12 & 7) << 2 | variant) as usize];
 
+    // What does not exist, or is not encoded as usual.
+    if word & 3 != 3 || op >= op::ECALL {
+        return match op {
+            op::ECALL if word == 0x73 => Cell { op, rd: DISCARD, ..Cell::EMPTY },
+            NOTHING if word & 3 == 3 => Cell { op: op::ADDI, rd: DISCARD, ..Cell::EMPTY },
+            _ => Cell::ILLEGAL,
+        };
+    }
+
+    let register = |shift: u32| (word >> shift & 31) as u8 * 4;
+    let (rd, rs1, rs2) = (register(7), register(15), register(20));
+    let writes = form != form::S && form != form::B && rd != 0;
     let imm_i = signed >> 20;
-    let imm_s = ((signed >> 25) << 5) | ((word >> 7) & 31) as i32;
-    let imm_b = ((signed >> 31) << 12)
-        | ((((word >> 7) & 1) << 11) | (((word >> 25) & 63) << 5) | (((word >> 8) & 15) << 1))
-            as i32;
-    let imm_u = (word & 0xffff_f000) as i32;
-    let imm_j = ((signed >> 31) << 20)
-        | ((word & 0x000f_f000) | (((word >> 20) & 1) << 11) | (((word >> 21) & 1023) << 1))
-            as i32;
     let target = |offset: i32| match (pc as i32).wrapping_add(offset) {
         t if t & 3 == 0 => t,
         _ => -1,
     };
-
-    let reg_imm = |op, imm| Cell { op, rd, rs1, rs2: 0, imm };
-    let reg_reg = |op| Cell { op, rd, rs1, rs2, imm: 0 };
-    let no_result = |op, imm| Cell { op, rd: DISCARD, rs1, rs2, imm };
-
-    match word & 0x7f {
-        // lui, auipc: both are just a constant once the address is known
-        0x37 => reg_imm(LUI, imm_u),
-        0x17 => reg_imm(LUI, imm_u.wrapping_add(pc as i32)),
-        0x6f => reg_imm(JAL, target(imm_j)),
-        0x67 if funct3 == 0 => reg_imm(JALR, imm_i),
-        0x63 => match funct3 {
-            0 => no_result(BEQ, target(imm_b)),
-            1 => no_result(BNE, target(imm_b)),
-            4 => no_result(BLT, target(imm_b)),
-            5 => no_result(BGE, target(imm_b)),
-            6 => no_result(BLTU, target(imm_b)),
-            7 => no_result(BGEU, target(imm_b)),
-            _ => Cell::ILLEGAL,
-        },
-        0x03 => match funct3 {
-            0 => reg_imm(LB, imm_i),
-            1 => reg_imm(LH, imm_i),
-            2 => reg_imm(LW, imm_i),
-            4 => reg_imm(LBU, imm_i),
-            5 => reg_imm(LHU, imm_i),
-            _ => Cell::ILLEGAL,
-        },
-        0x23 => match funct3 {
-            0 => no_result(SB, imm_s),
-            1 => no_result(SH, imm_s),
-            2 => no_result(SW, imm_s),
-            _ => Cell::ILLEGAL,
-        },
-        0x13 => match (funct3, funct7) {
-            (0, _) => reg_imm(ADDI, imm_i),
-            (2, _) => reg_imm(SLTI, imm_i),
-            (3, _) => reg_imm(SLTIU, imm_i),
-            (4, _) => reg_imm(XORI, imm_i),
-            (6, _) => reg_imm(ORI, imm_i),
-            (7, _) => reg_imm(ANDI, imm_i),
-            (1, 0x00) => reg_imm(SLLI, imm_i & 31),
-            (5, 0x00) => reg_imm(SRLI, imm_i & 31),
-            (5, 0x20) => reg_imm(SRAI, imm_i & 31),
-            _ => Cell::ILLEGAL,
-        },
-        0x33 => match (funct7, funct3) {
-            (0x00, 0) => reg_reg(ADD),
-            (0x20, 0) => reg_reg(SUB),
-            (0x00, 1) => reg_reg(SLL),
-            (0x00, 2) => reg_reg(SLT),
-            (0x00, 3) => reg_reg(SLTU),
-            (0x00, 4) => reg_reg(XOR),
-            (0x00, 5) => reg_reg(SRL),
-            (0x20, 5) => reg_reg(SRA),
-            (0x00, 6) => reg_reg(OR),
-            (0x00, 7) => reg_reg(AND),
-            (0x01, f) => reg_reg(MUL + f as u8),
-            _ => Cell::ILLEGAL,
-        },
-        // fence: nothing to order on a machine with a single thread
-        0x0f => Cell { op: ADDI, rd: DISCARD, rs1: 0, rs2: 0, imm: 0 },
-        0x73 if word == 0x73 => no_result(ECALL, 0),
-        _ => Cell::ILLEGAL,
-    }
+    let imm = match form {
+        form::I => imm_i,
+        form::SHIFT => imm_i & 31,
+        form::S => (signed >> 25) << 5 | (word >> 7 & 31) as i32,
+        form::B => {
+            let low = (word >> 7 & 1) << 11 | (word >> 25 & 63) << 5 | (word >> 8 & 15) << 1;
+            target((signed >> 31) << 12 | low as i32)
+        }
+        form::U => signed & !0xfff,
+        form::U_PLUS_PC => (signed & !0xfff).wrapping_add(pc as i32),
+        form::J => {
+            let low = word & 0x000f_f000 | (word >> 20 & 1) << 11 | (word >> 21 & 1023) << 1;
+            target((signed >> 31) << 20 | low as i32)
+        }
+        _ => 0,
+    };
+    Cell { op, rd: if writes { rd } else { DISCARD }, rs1, rs2, imm }
 }

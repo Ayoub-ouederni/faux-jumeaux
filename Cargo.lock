@@ -733,6 +733,7 @@ name = "faux-jumeaux"
 version = "1.0.0"
 dependencies = [
  "faux-jumeaux-machine",
+ "sha2",
  "soroban-sdk",
 ]
 
@@ -741,11 +742,15 @@ name = "faux-jumeaux-browser"
 version = "1.0.0"
 dependencies = [
  "faux-jumeaux-machine",
+ "sha2",
 ]
 
 [[package]]
 name = "faux-jumeaux-machine"
 version = "1.0.0"
+dependencies = [
+ "sha2",
+]
 
 [[package]]
 name = "ff"

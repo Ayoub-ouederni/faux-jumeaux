@@ -1,4 +1,4 @@
-// Page 3: the cheats of js/cheats.mjs, one button each.
+// Page 5: the cheats of js/cheats.mjs, one button each.
 import { CHEATS } from '../js/cheats.mjs';
 import { ONE, TESTNET } from '../js/stellar.mjs';
 import { VERDICTS } from './coupon.js';

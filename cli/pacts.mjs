@@ -1,26 +1,44 @@
 // The commands that talk to the contract.
 import { readFileSync } from 'node:fs';
 
+import { Bench } from '../js/machine.mjs';
 import { publishAll } from '../js/setup.mjs';
-import { Chain, FauxJumeaux, LEDGER_SECONDS, ONE, StrKey, TESTNET, XLM, nameOf } from '../js/stellar.mjs';
+import { BILLION, Chain, FauxJumeaux, LEDGER_SECONDS, ONE, StrKey, TESTNET, XLM, nameOf } from '../js/stellar.mjs';
 import { account, known } from './accounts.mjs';
 import { describe, need, readInput, readProgram } from './programs.mjs';
 
 const DAY = (24 * 3600) / LEDGER_SECONDS;
 const MAX_STEPS = 10_000_000;
-const chain = new Chain();
-const units = (amount) => (Number(amount) / Number(ONE)).toLocaleString('en-US', { maximumFractionDigits: 7 });
-const tell = (what, { hash } = {}) => console.log(`  ${what}${hash ? `\n      ${TESTNET.explorer}/tx/${hash}` : ''}`);
+export const chain = new Chain();
+const count = (number) => number.toLocaleString('en-US');
+/** A number of ledgers, in time. */
+const span = (ledgers) => (ledgers < 24 ? `${ledgers * LEDGER_SECONDS} seconds` : `${Math.ceil((ledgers * LEDGER_SECONDS) / 60)} minutes`);
+export const units = (amount) => (Number(amount) / Number(ONE)).toLocaleString('en-US', { maximumFractionDigits: 7 });
+export const tell = (what, { hash } = {}) => console.log(`  ${what}${hash ? `\n      ${TESTNET.explorer}/tx/${hash}` : ''}`);
 
-function contractFor({ contract }) {
+export function contractFor({ contract }) {
   if (contract) need(StrKey.isValidContract(contract), `--contract ${contract}: this is not the address of a contract.`);
   const record = JSON.parse(readFileSync(new URL('../deployments/testnet.json', import.meta.url), 'utf8'));
   return new FauxJumeaux(contract ?? record.contract, chain);
 }
 
-function readPact(word) {
+export function readPact(word) {
   need(/^[1-9]\d*$/.test(word ?? ''), 'Which pact? Give its number.');
   return BigInt(word);
+}
+
+function readLongClaim(word) {
+  need(/^[1-9]\d*$/.test(word ?? ''), 'Which long claim of this pact? Give its number.');
+  return Number(word);
+}
+
+/** The two programs of a pact, read from the ledger. */
+export const programsOf = (contract, { original, rewrite }) => Promise.all([original, rewrite].map((name) => contract.program(name)));
+
+export async function benchFor(contract, terms, programs) {
+  const bench = await Bench.create(readFileSync(new URL('../js/machine.wasm', import.meta.url)));
+  bench.load(...programs ?? await programsOf(contract, terms));
+  return bench;
 }
 
 function readNumber(word, option, low, high) {
@@ -31,7 +49,7 @@ function readNumber(word, option, low, high) {
 
 export async function open([original, rewrite], options) {
   const programs = { [original]: readProgram(original), [rewrite]: readProgram(rewrite) };
-  const { token = XLM, amount = '100', share = '50', days = '1', about = `${original} against ${rewrite}` } = options;
+  const { token = XLM, amount = '100', share = '50', days = '1', about = `${original} against ${rewrite}`, memory = '0', bond, contest = '1' } = options;
   need(StrKey.isValidContract(token), `--token ${token}: this is not the address of a token contract.`);
   const terms = {
     token, about, max_steps: MAX_STEPS, reveal_delay: 1, trial_window: 300,
@@ -39,6 +57,12 @@ export async function open([original, rewrite], options) {
     amount: BigInt(Math.round(readNumber(amount, 'amount', 1e-7, 1e9) * Number(ONE))),
     hunter_share: Math.round(readNumber(share, 'share', 0.01, 100) * 100),
     original: nameOf(programs[original]), rewrite: nameOf(programs[rewrite]),
+    memory_factor: readNumber(memory, 'memory', 0, 1000),
+    ...(bond && {
+      ...BILLION,
+      bond: BigInt(Math.round(readNumber(bond, 'bond', 1e-6, 1e9) * Number(ONE))),
+      contest_window: Math.round(readNumber(contest, 'contest', 0.002, 7) * DAY),
+    }),
   };
   if (options.author) need(StrKey.isValidEd25519PublicKey(options.author), `--author ${options.author}: this is not an address.`);
 
@@ -79,34 +103,99 @@ export async function claim([pact, word], options) {
   const [id, input] = [readPact(pact), readInput(word)];
   const contract = contractFor(options);
   const hunter = await account(options.as ?? 'hunter', chain);
-  const { token } = await contract.pact(hunter.publicKey(), id);
-  const before = await chain.balance(token, hunter.publicKey());
+  const terms = await contract.pact(hunter.publicKey(), id);
+  const before = await chain.balance(terms.token, hunter.publicKey());
   console.log(`  input ${describe(input)}`);
-  const { report } = await contract.claim(hunter, id, input, {
-    onProgress: ({ stage, hash, side, steps, trial }) => {
-      const news = {
-        committed: 'sealed claim on the ledger, waiting before opening it',
-        opened: `too large for one transaction: trial ${trial} opened`,
-        advanced: `${side ? 'the rewrite' : 'the original'} has run ${steps?.toLocaleString('en-US')} steps`,
-        ruled: 'the contract has ruled',
-      }[stage];
-      if (news) tell(news, { hash });
-    },
-  });
-  console.log(`\n  ${report.verdict}`);
-  if (report.difference) {
-    if ((await contract.pact(hunter.publicKey(), id)).status === 'Found') await settle([pact], options);
-    console.log(`  Balance: ${units(before)} before, ${units(await chain.balance(token, hunter.publicKey()))} after.\n`);
-  } else {
+  const { report, claim } = await submit(contract, hunter, id, terms, await benchFor(contract, terms), input);
+  console.log(`\n  ${report.verdict}${claim ? ', unless somebody proves this claim false' : ''}`);
+  if (!report.difference) {
     console.log('  Nothing is paid for this input.\n');
+    return;
+  }
+  if (claim) console.log(`  You may stop here, and collect later:  node fj.mjs settle ${id} ${claim}\n`);
+  await collect(contract, hunter, id, claim);
+  console.log(`  Balance: ${units(before)} before, ${units(await chain.balance(terms.token, hunter.publicKey()))} after.\n`);
+}
+
+/**
+ * Sends a claim the way its size asks for. The result has the report, and the number of the `claim` if it is a
+ * long one, which is not paid before everybody had the time to contest it.
+ */
+export async function submit(contract, hunter, id, terms, bench, input) {
+  const { max_steps: maxSteps, memory_factor: memoryFactor } = terms;
+  const { verdict, difference, long } = bench.judge(input, { maxSteps, memoryFactor });
+  const onProgress = ({ stage, hash, side, steps, trial, claim, listed, of }) => {
+    const news = {
+      committed: `sealed claim on the ledger, to be opened in about ${span(terms.reveal_delay)}`,
+      opened: claim ? `too long for the contract to run: long claim ${claim} opened, and the bond put down`
+        : `too large for one transaction: trial ${trial} opened`,
+      advanced: `${side ? 'the rewrite' : 'the original'} has run ${count(steps ?? 0)} steps`,
+      ruled: 'the contract has ruled',
+      listed: `${count(listed ?? 0)} of ${count(of ?? 0)} fingerprints listed`,
+      answered: 'claim complete: anybody may contest it',
+    }[stage];
+    if (news) tell(news, { hash });
+  };
+  if (!long || !terms.contest_window) return contract.claim(hunter, id, input, { onProgress });
+  need(difference, `${verdict}. This input needs a long claim, which has to show a difference, and there is none.`);
+  const { report, value: claim } = await contract.claimLong(hunter, id, input, bench.longRuns(input, { maxSteps }), { onProgress });
+  return { report, claim };
+}
+
+/** Waits for the money of a claim that has shown a difference, if it is not paid at once. */
+export async function collect(contract, payer, id, claim) {
+  if (claim) await settleLong(contract, payer, id, claim);
+  if ((await contract.pact(payer.publicKey(), id)).status === 'Found') await settlePact(contract, payer, id);
+}
+
+async function settleLong(contract, payer, id, claim) {
+  const me = payer.publicKey();
+  const [pact, long] = [await contract.pact(me, id), await contract.longClaim(me, id, claim)];
+  need(long.stage === 'Answered' || long.stage === 'Upheld', `This long claim cannot be settled: ${long.stage}.`);
+  if (long.stage === 'Answered') {
+    const end = FauxJumeaux.contestsEnd(long, pact);
+    const left = end + 1 - (await chain.ledger());
+    if (left > 0) console.log(`  Contests end in about ${span(left)}. Waiting.`);
+    await chain.waitForLedger(end + 1);
+    tell(`long claim ${claim} stands, and its bond is given back`, await contract.settleLong(payer, id, claim));
   }
 }
 
-/** Earlier trials go first. This waits for them. */
-export async function settle([pact], options) {
+/** Anybody may check a long claim, and has a reason to. */
+export async function contest([pact, word], options) {
+  const [id, claim] = [readPact(pact), readLongClaim(word)];
+  const contract = contractFor(options);
+  const challenger = await account(options.as ?? 'hunter', chain);
+  const terms = await contract.pact(challenger.publicKey(), id);
+  const long = await contract.longClaim(challenger.publicKey(), id, claim);
+  need(long.stage === 'Answered', `This long claim cannot be contested: ${long.stage}.`);
+  await verify(contract, challenger, id, claim, terms, long, await benchFor(contract, terms));
+}
+
+/** Runs what a long claim is about, and contests the first false fingerprint. Says whether there was one. */
+export async function verify(contract, challenger, id, claim, terms, { slices }, bench) {
+  const all = count(slices[0] + slices[1]);
+  const { input, lists } = await contract.longEvidence(id, claim, slices);
+  const found = bench.findLie(input, lists);
+  if (!found) {
+    tell(`pact ${id}, long claim ${claim}: all ${all} fingerprints are true, there is nothing to contest`);
+    return false;
+  }
+  tell(`pact ${id}, long claim ${claim}: fingerprint ${count(found.slice + 1)} of ${all} is false`);
+  const { value: wasFalse, ...result } = await contract.contest(challenger, id, claim, found);
+  tell(wasFalse ? `the contract agrees, and pays ${units(terms.bond / 2n)}` : 'the contract does not agree', result);
+  return wasFalse;
+}
+
+/** Earlier trials go first, and so do contests. This waits for them. */
+export async function settle([pact, long], options) {
   const id = readPact(pact);
   const contract = contractFor(options);
   const payer = await account(options.as ?? 'hunter', chain);
+  await (long === undefined ? settlePact(contract, payer, id) : collect(contract, payer, id, readLongClaim(long)));
+}
+
+async function settlePact(contract, payer, id) {
   for (let told = false; ; told = true) {
     try {
       tell(`pact ${id} settled, the winner is paid`, await contract.settle(payer, id));
@@ -133,6 +222,8 @@ export async function show([pact], options) {
     original   ${terms.original}
     rewrite    ${terms.rewrite}
     claims     ${!terms.claim_until ? 'once the author has accepted' : left > 0 ? `until ledger ${terms.claim_until}, in about ${((left * LEDGER_SECONDS) / 3600).toFixed(1)} hours` : 'closed'}
+    memory     ${terms.memory_factor ? `at most ${terms.memory_factor} times that of the original` : 'does not count'}
+    long runs  ${terms.contest_window ? `up to ${count(terms.max_steps)} steps, with a bond of ${units(terms.bond)}, contested for ${((terms.contest_window * LEDGER_SECONDS) / 3600).toFixed(1)} hours` : 'not accepted'}
     trials     ${trials.opened} opened, ${trials.running} running
 `);
 }

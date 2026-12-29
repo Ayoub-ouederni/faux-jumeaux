@@ -18,7 +18,7 @@ fn duel(world: &World, original: &str, rewrite: &str, bytes: &[u8], expected: Ve
     let (a, b) = (world.publish(&built(original)), world.publish(&built(rewrite)));
     let mut budget = world.env.cost_estimate().budget();
     budget.reset_unlimited();
-    let report = world.contract.duel(&a, &b, &world.bytes(bytes), &STEPS_PER_TRANSACTION);
+    let report = world.contract.duel(&a, &b, &world.bytes(bytes), &STEPS_PER_TRANSACTION, &0);
     assert_eq!(report.verdict, expected, "{original} against {rewrite}");
     let instructions = budget.cpu_instruction_cost();
     let steps = report.original.steps + report.rewrite.steps;
@@ -45,7 +45,7 @@ fn official_riscv_tests() {
     let mut passed = 0;
     for name in &names {
         let program = world.publish(&built(&format!("riscv-tests/{name}")));
-        let report = world.contract.duel(&program, &program, &world.bytes(&[]), &1_000_000);
+        let report = world.contract.duel(&program, &program, &world.bytes(&[]), &1_000_000, &0);
         if name == "rv32ui-fence_i" {
             // This one rewrites its own code, which this machine forbids on purpose.
             assert_eq!(report.verdict, Verdict::OriginalCrashed);

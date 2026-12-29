@@ -1,13 +1,17 @@
 //! The same machine, written the slow and obvious way: one instruction at a time, straight from the
 //! RISC-V manual, with ordinary bounds checks. It exists only to be compared with the fast one.
 
-use faux_jumeaux_machine::{call, Image, Stop, MAX_OUTPUT, RAM_SIZE};
+use std::collections::BTreeSet;
+
+use faux_jumeaux_machine::{call, Image, Stop, MAX_OUTPUT, MAX_TRANSFER, PAGE_SIZE, RAM_SIZE};
 
 pub struct Reference {
     pub x: [u32; 32],
     pub pc: u32,
     pub steps: u32,
     pub ram: Vec<u8>,
+    /// Pages the program has written to.
+    pub written: BTreeSet<usize>,
     pub output: Vec<u8>,
     input: Vec<u8>,
     code_len: u32,
@@ -26,6 +30,7 @@ impl Reference {
             pc: 0,
             steps: 0,
             ram,
+            written: BTreeSet::new(),
             output: vec![],
             input: input.to_vec(),
             code_len: image.code_len() as u32,
@@ -63,13 +68,18 @@ impl Reference {
         Ok((0..size).fold(0, |v, i| v | (self.ram[at + i] as u32) << (8 * i)))
     }
 
+    fn write(&mut self, at: usize, byte: u8) {
+        self.ram[at] = byte;
+        self.written.insert(at / PAGE_SIZE);
+    }
+
     fn store(&mut self, address: u32, size: usize, value: u32) -> Result<(), Stop> {
         let at = address as usize;
         if at > RAM_SIZE - 4 || address < self.code_len {
             return Err(Stop::BadAccess);
         }
         for i in 0..size {
-            self.ram[at + i] = (value >> (8 * i)) as u8;
+            self.write(at + i, (value >> (8 * i)) as u8);
         }
         Ok(())
     }
@@ -204,14 +214,18 @@ impl Reference {
                 if address < self.code_len as usize || address + count > RAM_SIZE {
                     return Err(Stop::BadAccess);
                 }
-                for (i, byte) in self.input.drain(..count).enumerate() {
-                    self.ram[address + i] = byte;
+                let bytes: Vec<u8> = self.input.drain(..count).collect();
+                for (i, byte) in bytes.into_iter().enumerate() {
+                    self.write(address + i, byte);
                 }
                 self.x[10] = count as u32;
                 Ok(())
             }
             call::WRITE => {
                 if address as u64 + length as u64 > RAM_SIZE as u64 {
+                    return Err(Stop::BadAccess);
+                }
+                if length > MAX_TRANSFER {
                     return Err(Stop::BadAccess);
                 }
                 if self.output.len() + length > MAX_OUTPUT {

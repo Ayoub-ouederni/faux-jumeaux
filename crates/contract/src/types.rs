@@ -19,6 +19,9 @@ pub struct Terms {
     pub rewrite: BytesN<32>,
     /// Steps the original may use. An input that needs more is left out.
     pub max_steps: u32,
+    /// If not 0, a rewrite that writes to more than this many times the memory of the original, or runs
+    /// out of memory where the original does not, is different. See `machine::uses_too_much_memory`.
+    pub memory_factor: u32,
     /// Ledgers during which claims can be committed. Counted from the moment the author accepts, so
     /// that a slow author cannot shorten the hunt.
     pub claim_window: u32,
@@ -26,6 +29,10 @@ pub struct Terms {
     pub reveal_delay: u32,
     /// Ledgers a trial may last. Also the longest time a winner can have to wait for earlier trials.
     pub trial_window: u32,
+    /// What a hunter deposits with a long claim, in the token of the pact. Lost if the claim is false.
+    pub bond: i128,
+    /// Ledgers during which anybody may contest a long claim. 0 if this pact takes no long claims.
+    pub contest_window: u32,
     /// What is being compared and where the sources are, in words.
     pub about: String,
 }
@@ -57,14 +64,14 @@ pub struct Pact {
     pub trials: Trials,
 }
 
-/// The trials of a pact. Numbered from 1, in the order they were opened.
+/// The trials and the long claims of a pact. Numbered from 1, in the order they were opened.
 #[contracttype]
 #[derive(Clone, Debug, PartialEq)]
 pub struct Trials {
     pub opened: u32,
     /// Trials without a ruling yet. Those that expired are counted until the next one is opened.
     pub running: u32,
-    /// Last ledger of the trial opened last. No other one can last longer.
+    /// Last ledger at which any of them may still end.
     pub last_expiry: u32,
 }
 
@@ -77,6 +84,26 @@ impl Trials {
             0
         } else {
             self.last_expiry
+        }
+    }
+
+    /// Gives the next number to a trial that may last until `expires`. Also returns until when it will
+    /// have to wait for the earlier ones, or 0.
+    pub fn open(&mut self, now: u32, expires: u32) -> (u32, u32) {
+        let waits_until = self.running_until(now);
+        if waits_until == 0 {
+            self.running = 0;
+        }
+        self.opened += 1;
+        self.running += 1;
+        self.last_expiry = self.last_expiry.max(expires);
+        (self.opened, waits_until)
+    }
+
+    /// Counts one of them out, if it was still counted: it ended, and could last until `expires`.
+    pub fn close(&mut self, now: u32, expires: u32) {
+        if now <= expires {
+            self.running -= 1;
         }
     }
 }
@@ -104,6 +131,7 @@ pub enum Verdict {
     OriginalOutOfMemory,
     RewriteOutOfMemory,
     OriginalTooLong,
+    RewriteTooHungry,
 }
 
 impl From<machine::Verdict> for Verdict {
@@ -118,6 +146,7 @@ impl From<machine::Verdict> for Verdict {
             machine::Verdict::OriginalOutOfMemory => Verdict::OriginalOutOfMemory,
             machine::Verdict::RewriteOutOfMemory => Verdict::RewriteOutOfMemory,
             machine::Verdict::OriginalTooLong => Verdict::OriginalTooLong,
+            machine::Verdict::RewriteTooHungry => Verdict::RewriteTooHungry,
         }
     }
 }
@@ -127,9 +156,11 @@ impl From<machine::Verdict> for Verdict {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Answer {
     pub steps: u32,
+    /// Pages of 1 KB it wrote to.
+    pub pages: u32,
     pub exit_code: u32,
     pub output_len: u32,
-    /// SHA-256 of the output.
+    /// SHA-256 of the output. In a long claim: its fingerprint, as `Ending::output` computes it.
     pub output: BytesN<32>,
 }
 
@@ -137,7 +168,7 @@ impl Answer {
     /// The answer of a program that was not run.
     pub fn nothing(env: &Env) -> Self {
         let output = env.crypto().sha256(&Bytes::new(env)).into();
-        Answer { steps: 0, exit_code: 0, output_len: 0, output }
+        Answer { steps: 0, pages: 0, exit_code: 0, output_len: 0, output }
     }
 }
 
@@ -191,6 +222,48 @@ pub struct SavedRun {
     pub output_len: u32,
     /// One bit for each memory page that was put away.
     pub pages: Bytes,
+    /// One bit for each memory page the program has written to. Those left blank are not put away.
+    pub written: Bytes,
+}
+
+/// A claim about runs too long to be judged step by step: the hunter deposits a bond and lists the
+/// fingerprints of both runs, which anybody may contest. See `long.rs`.
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub struct LongClaim {
+    pub hunter: Address,
+    /// SHA-256 of the input.
+    pub input: BytesN<32>,
+    /// Number of slices of each run. The list has those of the original, then those of the rewrite.
+    pub original_slices: u32,
+    pub rewrite_slices: u32,
+    /// Fingerprints each program starts from, worked out by the contract.
+    pub original_start: BytesN<32>,
+    pub rewrite_start: BytesN<32>,
+    /// Fingerprints received so far.
+    pub listed: u32,
+    /// Last ledger to complete the list.
+    pub list_until: u32,
+    /// Last ledger at which a claim opened before this one may still succeed, or 0.
+    pub waits_until: u32,
+    /// Last ledger at which the claims that come after this one have to wait for it.
+    pub expires: u32,
+    pub stage: LongStage,
+}
+
+#[contracttype]
+#[derive(Clone, Debug, PartialEq)]
+pub enum LongStage {
+    /// The hunter is sending the list.
+    Listing,
+    /// The list is complete and says this. The number is the last ledger to announce a contest.
+    Answered(Report, u32),
+    /// Nobody proved it wrong in time.
+    Upheld(Report),
+    /// The slice with this number was replayed and is false. The bond is lost.
+    Refuted(u32),
+    /// Given up before the list was complete.
+    Withdrawn,
 }
 
 #[contracttype]
@@ -217,6 +290,13 @@ pub enum Key {
     TrialPage(u64, u32, u32),
     /// A piece of the output of one program.
     TrialOutput(u64, u32, Side, u32),
+    /// By pact and number. Numbers are shared with the trials.
+    Long(u64, u32),
+    LongInput(u64, u32),
+    /// `RECORDS_PER_ENTRY` fingerprints. The last number counts the entries.
+    LongList(u64, u32, u32),
+    /// The ledger at which a contest was announced, by pact, long claim and commitment.
+    Contest(u64, u32, BytesN<32>),
     /// Money of a token that could not be delivered to an account.
     Credit(Address, Address),
 }

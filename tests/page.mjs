@@ -153,6 +153,39 @@ describe(`The page, in ${ENGINE}`, { concurrency: 10 }, () => {
     await leave();
   });
 
+  test('film: a billion steps run here, and the contract catches a liar', async () => {
+    const { tab, text, shot, leave } = await visitor('liar', 'film');
+    assert.match(await text('.strip-news'), /^28 of the 80 pictures differ\. 1,164,939,897 steps/);
+    await tab.click('#page-film [data-twin=fixed]');
+    await tab.waitForFunction(() => document.querySelector('.strip-news').textContent.startsWith('All 80 pictures are the same'), null, { timeout: MINUTES });
+    assert.equal(await text('.coupon-button'), 'Nothing to claim');
+    await shot('1-corrected');
+    await tab.click('.lie');
+    await tab.waitForFunction(() => /^Have No\. [\d,]+ replayed/.test(document.querySelector('.lie').textContent), null, { timeout: 3 * MINUTES });
+    assert.match(await text('.lie-news'), /^[\d,]+ fingerprints are true\. No\. [\d,]+ is false/);
+    assert.equal(await tab.locator('.sheets .pencil').count(), 2);
+    await tab.waitForTimeout(600);
+    await shot('2-found');
+    await tab.click('.lie');
+    await tab.waitForSelector('.lie-result .stamp', { timeout: MINUTES });
+    assert.match(await text('.lie-result'), /^Caught: 10 XLM for you/);
+    assert.match(await text('.balance'), /^10,0(10\.00|09\.9\d)$/);
+    await shot('3-caught');
+    await leave();
+  });
+
+  // The money comes twelve minutes later: tools/evidence.mjs waits for it.
+  test('film: a true claim is taken at its word, until somebody proves it false', async () => {
+    const { tab, text, shot, claim, leave } = await visitor('film', 'film');
+    assert.match(await claim(), /^50 XLM at \d\d:\d\d The two answers are not the same/);
+    assert.match(await text('.pending'), /^50\.00 more at \d\d:\d\d, unless/);
+    await tab.click('nav a[href="#drawings"]');
+    await tab.waitForSelector('.coupon-button:enabled');
+    assert.match(await text('.balance'), /^9,979\.\d\d$/);
+    await shot('claimed');
+    await leave();
+  });
+
   // All at once in each half: they share accounts, as they do for an impatient visitor.
   for (const [half, cheats] of [['first', CHEATS.slice(0, 5)], ['second', CHEATS.slice(5)]]) {
     test(`cheats: every one is refused under its own name (${half} half)`, async () => {
@@ -198,7 +231,7 @@ describe(`The page, in ${ENGINE}`, { concurrency: 10 }, () => {
 
   test('on a telephone, nothing sticks out of the page', async () => {
     const { tab, shot, leave } = await visitor('telephone', 'drawings', { viewport: { width: 390, height: 844 }, hasTouch: true });
-    for (const page of ['drawings', 'lineup', 'pictures', 'cheats', 'yours']) {
+    for (const page of ['drawings', 'lineup', 'pictures', 'film', 'cheats', 'yours']) {
       await tab.click(`nav a[href="#${page}"]`);
       await tab.waitForTimeout(400);
       const { inside, outside } = await tab.evaluate(() => ({ inside: innerWidth, outside: document.documentElement.scrollWidth }));

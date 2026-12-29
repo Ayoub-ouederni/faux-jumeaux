@@ -2,16 +2,24 @@
 
 mod common;
 
-use common::{asm::*, echo_but_on_42, echo_with, World, AMOUNT, DELAY};
+use common::{asm::*, echo_but_on_42, echo_with, fill, World, AMOUNT, DELAY};
 use faux_jumeaux::{Error, Report, Status, Verdict};
-use faux_jumeaux_machine::call;
+use faux_jumeaux_machine::{call, MINIMUM_MEMORY, RAM_PAGES};
 
 const REWARD: i128 = AMOUNT * 6 / 10;
 
 /// Claims that the two programs disagree on `input`. Returns the report and whether money moved.
 fn claim(original: &[u8], rewrite: &[u8], input: &[u8]) -> (Report, bool) {
+    claim_with_clause(0, original, rewrite, input)
+}
+
+/// The same, in a pact with a memory clause.
+fn claim_with_clause(factor: u32, original: &[u8], rewrite: &[u8], input: &[u8]) -> (Report, bool) {
     let world = World::new();
-    let pact = world.open(original, rewrite);
+    let mut terms = world.terms(original, rewrite);
+    terms.memory_factor = factor;
+    let pact = world.propose(&terms);
+    world.contract.accept(&pact);
     let before = world.balances();
     world.commit(pact, &world.hunter, input);
     world.wait(DELAY);
@@ -76,9 +84,9 @@ fn a_rewrite_that_crashes_is_paid() {
     let crashes = [
         vec![EBREAK],
         vec![0],                               // not an instruction
-        vec![lui(T1, 0x40_0000), sw(0, T1, 0)], // outside memory
+        vec![lui(T1, 0x400_0000), sw(0, T1, 0)], // outside memory
         vec![sw(0, 0, 0)],                     // over its own code
-        vec![lui(T1, 0x40_0000), T1 << 15 | 0x67], // jump to nowhere
+        vec![lui(T1, 0x400_0000), T1 << 15 | 0x67], // jump to nowhere
         vec![addi(A7, 0, 77), ECALL],          // unknown call
     ];
     for crash in crashes {
@@ -112,8 +120,8 @@ fn a_rewrite_cannot_hide_behind_out_of_scope() {
 
 #[test]
 fn a_rewrite_that_writes_too_much_is_paid() {
-    // Writes 128 KiB, twice, from a memory of zeroes.
-    let write = [lui(A0, 0x2000), lui(A1, 0x2_0000), addi(A7, 0, call::WRITE as i32), ECALL, ECALL];
+    // Writes 64 KiB, three times, from a memory of zeroes.
+    let write = [lui(A0, 0x2000), lui(A1, 0x1_0000), addi(A7, 0, call::WRITE as i32), ECALL, ECALL, ECALL];
     let (report, paid) = claim(&echo(), &echo_but_on_42(&write), &[42]);
     assert_eq!((report.verdict, paid), (Verdict::DifferentOutput, true));
 }
@@ -129,6 +137,55 @@ fn running_out_of_memory_is_never_paid() {
         let (report, paid) = claim(&full, &echo(), &[42]);
         assert_eq!((report.verdict, paid), (Verdict::OriginalOutOfMemory, false));
     }
+}
+
+/// The dodge that the memory clause is for: not knowing the answer, and running out of memory instead.
+#[test]
+fn with_a_memory_clause_running_out_of_memory_is_paid() {
+    let dodge = echo_but_on_42(&ask(call::OUT_OF_MEMORY));
+    let (report, paid) = claim_with_clause(4, &echo(), &dodge, &[42]);
+    assert_eq!((report.verdict, paid), (Verdict::RewriteTooHungry, true));
+    // The original may run out of memory: then it does not say what is right.
+    let (report, paid) = claim_with_clause(4, &dodge, &echo(), &[42]);
+    assert_eq!((report.verdict, paid), (Verdict::OriginalOutOfMemory, false));
+}
+
+#[test]
+fn a_memory_clause_counts_what_is_written() {
+    let uses = |pages| echo_but_on_42(&fill(pages));
+    // Both write one more page, for the byte they read.
+    let cases = [
+        // Below the minimum, the original does not matter.
+        (1, 4, MINIMUM_MEMORY - 4, Verdict::Same),
+        (1, 4, MINIMUM_MEMORY, Verdict::RewriteTooHungry),
+        (0, 4, MINIMUM_MEMORY, Verdict::Same),
+        (4, 200, 800, Verdict::Same),
+        (4, 200, 804, Verdict::RewriteTooHungry),
+        // A greedy original costs its rewrite nothing.
+        (4, 804, 200, Verdict::Same),
+    ];
+    for (factor, original, rewrite, expected) in cases {
+        let (report, paid) = claim_with_clause(factor, &uses(original), &uses(rewrite), &[42]);
+        assert_eq!((report.verdict, paid), (expected, expected != Verdict::Same), "{factor} {original} {rewrite}");
+        assert_eq!((report.original.pages, report.rewrite.pages), (original + 1, rewrite + 1));
+    }
+}
+
+/// Where the rewrite is allowed more than there is, running out of it proves nothing.
+#[test]
+fn a_memory_clause_asks_for_nothing_impossible() {
+    let original = echo_but_on_42(&fill(RAM_PAGES as u32 / 4));
+    let (report, paid) = claim_with_clause(4, &original, &echo_but_on_42(&ask(call::OUT_OF_MEMORY)), &[42]);
+    assert_eq!((report.verdict, paid), (Verdict::RewriteOutOfMemory, false));
+}
+
+/// A wrong answer stays a wrong answer, however much memory it took.
+#[test]
+fn a_memory_clause_does_not_hide_a_wrong_answer() {
+    let mut wrong = fill(804).to_vec();
+    wrong.push(addi(T0, 0, 43));
+    let (report, _) = claim_with_clause(4, &echo(), &echo_but_on_42(&wrong), &[42]);
+    assert_eq!(report.verdict, Verdict::DifferentOutput);
 }
 
 #[test]

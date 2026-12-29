@@ -1,6 +1,9 @@
 // The automatic hunter: looks for an input on which two programs disagree, by running both on inputs made
-// at random, thousands of times per second. The inputs are damaged examples, or what a function makes.
-import { isDifference } from './machine.mjs';
+// at random, thousands of times per second. The inputs are damaged examples, or what a function makes. Those that
+// make a program run code it had never run before are kept, and damaged in turn: that is how it finds its way into
+// programs it knows nothing about. The big fuzzers do the same, with much more besides.
+import { readImage } from './image.mjs';
+import { MAX_INPUT, isDifference } from './machine.mjs';
 
 /** Bytes that often mean something in a file format. */
 const TELLING = [0, 1, 2, 3, 4, 7, 8, 9, 0x21, 0x2c, 0x3b, 0x7f, 0x80, 0xf9, 0xfe, 0xff];
@@ -25,20 +28,55 @@ export function damage(example, random) {
   return Uint8Array.from(bytes);
 }
 
+/** Inputs of many kinds: numbers, text, data. */
+const ANYTHING = [
+  '', '0', '-1.5e3', 'a b', '{"a":[1,true,"x"]}', '<a b="c">d</a>', 'a=1&b=2', 'x,y\n1,2\n', 'GET / HTTP/1.1\r\nHost: a\r\n\r\n',
+  '\0\0\0\0', '\x01\0\0\0\x02\0\0\0',
+];
+
+/**
+ * Examples for programs nobody has told us anything about: a bit of everything, and the words that are inside
+ * them. A program that reads GIF files contains the word GIF somewhere.
+ * @param {Uint8Array[]} programs their `.fj` files
+ */
+export function guesses(programs) {
+  const words = programs.flatMap((file) => {
+    const { dataLength } = readImage(file);
+    const data = String.fromCharCode.apply(null, file.subarray(file.length - dataLength));
+    return data.match(/[\x20-\x7e]{3,40}/g) ?? [];
+  });
+  return [...new Set([...ANYTHING, ...words])].map((text) => Uint8Array.from(text, (letter) => letter.charCodeAt(0)));
+}
+
+/** The beginning of one input, and the end of another. */
+function graft(one, other, random) {
+  const [head, tail] = [one.subarray(0, random(one.length + 1)), other.subarray(random(other.length + 1))];
+  const whole = new Uint8Array(head.length + tail.length);
+  whole.set(head);
+  whole.set(tail, head.length);
+  return whole;
+}
+
 export class Hunter {
   #bench;
   #make;
   #state;
+  #learns;
+  /** Inputs that reached new code, in the order they were found, and the instructions reached so far. */
+  #kept = [];
+  #reached = 0;
   tries = 0;
 
   /**
    * @param {Bench} bench with the two programs loaded
    * @param {Uint8Array[] | ((random: (below: number) => number) => Uint8Array)} source inputs both programs
    *   understand, the more varied the better; or a function that makes them, such as those of js/makers.mjs
-   * @param {number} seed the same seed always leads to the same finds
+   * @param {number} seed the same seed always leads to the same finds, on a bench just loaded
+   * @param {{ learns?: boolean }} options `learns`: false to damage nothing but the examples
    */
-  constructor(bench, source, seed = 1) {
+  constructor(bench, source, seed = 1, { learns = true } = {}) {
     this.#bench = bench;
+    this.#learns = learns;
     if (typeof source === 'function') {
       this.#make = source;
     } else {
@@ -46,6 +84,11 @@ export class Hunter {
       this.#make = (random) => damage(examples[random(examples.length)], random);
     }
     this.#state = seed >>> 0 || 1;
+  }
+
+  /** The inputs that taught it something: good examples for another hunter. */
+  get learned() {
+    return [...this.#kept];
   }
 
   /** A whole number between 0 and `below`, excluded (xorshift). */
@@ -60,7 +103,27 @@ export class Hunter {
 
   /** The next input to try. */
   next() {
-    return this.#make(this.#random);
+    const [random, kept] = [this.#random, this.#kept];
+    let input;
+    if (!kept.length || random(2) === 0) {
+      input = this.#make(random);
+    } else {
+      // The last ones went the furthest.
+      const one = kept[random(2) ? random(kept.length) : kept.length - 1 - random(Math.min(kept.length, 8))];
+      input = random(4) ? damage(one, random) : graft(one, kept[random(kept.length)], random);
+    }
+    return input.subarray(0, MAX_INPUT);
+  }
+
+  /** Runs both programs on an input, and keeps it if it reached something new. */
+  #rule(input) {
+    const verdict = this.#bench.rule(input);
+    if (this.#learns) {
+      const reached = this.#bench.reached();
+      if (reached > this.#reached) this.#kept.push(input);
+      this.#reached = reached;
+    }
+    return verdict;
   }
 
   /**
@@ -71,7 +134,7 @@ export class Hunter {
     for (let i = 0; i < count; i++) {
       this.tries++;
       const input = this.next();
-      if (wanted(this.#bench.rule(input))) return input;
+      if (wanted(this.#rule(input))) return input;
     }
     return null;
   }

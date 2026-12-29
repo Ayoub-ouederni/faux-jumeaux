@@ -3,8 +3,10 @@
 mod common;
 mod reference;
 
+use std::collections::{BTreeMap, BTreeSet};
+
 use common::{image_file, open_image, zeroed_memory, Random};
-use faux_jumeaux_machine::{Image, Machine, State, Stop, RAM_PAGES};
+use faux_jumeaux_machine::{Image, Machine, State, Stop, PAGE_SIZE, RAM_PAGES, RAM_SIZE};
 use reference::Reference;
 
 /// A random program that has a fair chance of living for a while: mostly valid instructions, jumps
@@ -36,7 +38,7 @@ fn random_program(random: &mut Random) -> Vec<u8> {
 
 /// Limits of numbers, of the code, of pages and of memory: where mistakes hide.
 fn interesting_value(random: &mut Random) -> u32 {
-    let edge = *random.pick(&[0, 1, 0x7fff_ffff, 0x8000_0000, 0x3000, 0x3400, 0x1f_fffc, 0x20_0000]);
+    let edge = *random.pick(&[0, 1, 0x7fff_ffff, 0x8000_0000, 0x3000, 0x3400, RAM_SIZE as u32 - 4, RAM_SIZE as u32]);
     match random.below(4) {
         0 => random.next() as u32,
         1 => edge,
@@ -118,14 +120,13 @@ fn same_state(fast: &State, slow: &Reference) {
 fn the_fast_machine_agrees_with_the_obvious_one() {
     let mut random = Random::new(1);
     let mut memory = zeroed_memory();
-    let mut endings = std::collections::BTreeMap::new();
+    let mut endings = BTreeMap::new();
     for round in 0..common::rounds(12_000) {
         let file = random_program(&mut random);
         let input: Vec<u8> = (0..random.below(300)).map(|_| random.next() as u8).collect();
         let (image, body) = open_image(&file);
         let allowance = random.below(5_000) as u32;
 
-        memory.clear();
         memory.load(&image, body);
         let mut fast = Machine::start(&mut memory, &image, &input);
         let mut slow = Reference::start(&image, body, &input);
@@ -134,13 +135,17 @@ fn the_fast_machine_agrees_with_the_obvious_one() {
         assert_eq!(fast_stop, slow_stop, "round {round}");
         same_state(&fast.state(), &slow);
         assert_eq!(fast.output(), slow.output, "output, round {round}");
-        let mut blank = zeroed_memory();
-        blank.load(&image, body);
-        for page in 0..RAM_PAGES {
-            assert!(memory.page(page) == &slow.ram[page * 1024..][..1024], "page {page}, round {round}");
-            // Every change must have been recorded, or a run cut in two would lose it.
-            assert!(memory.is_touched(page) || memory.page(page) == blank.page(page), "unrecorded write");
+        // Every write must have been recorded, or a run cut in two would lose it.
+        let touched: BTreeSet<usize> = (0..RAM_PAGES).filter(|&page| memory.is_touched(page)).collect();
+        assert_eq!(touched, slow.written, "pages written, round {round}");
+        assert_eq!(memory.pages_touched() as usize, touched.len());
+        let same = |page| memory.page(page) == &slow.ram[page * PAGE_SIZE..][..PAGE_SIZE];
+        // Looking at all 16 MB takes longer than the run: do that once in a while only.
+        if round % 500 == 0 {
+            assert!((0..RAM_PAGES).all(same), "round {round}");
         }
+        assert!(touched.into_iter().all(same), "round {round}");
+        memory.unload(&image);
         *endings.entry(format!("{fast_stop:?}")).or_insert(0) += 1;
     }
     println!("{endings:?}");
@@ -159,7 +164,6 @@ fn cutting_a_run_anywhere_changes_nothing() {
         let (image, body) = open_image(&file);
         let limit = 20_000;
 
-        whole_memory.clear();
         whole_memory.load(&image, body);
         let mut whole = Machine::start(&mut whole_memory, &image, &input);
         let whole_stop = whole.run(limit);
@@ -169,7 +173,6 @@ fn cutting_a_run_anywhere_changes_nothing() {
         let mut output = vec![];
         let cut_stop = loop {
             let (stop, after) = {
-                cut_memory.clear();
                 restore(&mut cut_memory, &image, body, &saved, &output);
                 let mut machine = match &state {
                     None => Machine::start(&mut cut_memory, &image, &input),
@@ -184,6 +187,9 @@ fn cutting_a_run_anywhere_changes_nothing() {
                 saved.retain(|(p, _)| *p != page);
                 saved.push((page, cut_memory.page(page).to_vec()));
             }
+            // Another transaction starts from a blank memory.
+            cut_memory.unload(&image);
+            saved.iter().for_each(|(page, _)| cut_memory.page_mut(*page).fill(0));
             state = Some(after);
             if stop != Stop::Paused || after.steps > limit {
                 break stop;
@@ -192,7 +198,11 @@ fn cutting_a_run_anywhere_changes_nothing() {
         assert_eq!(whole_stop, cut_stop, "round {round}");
         assert_eq!(whole.state(), state.unwrap(), "round {round}");
         assert_eq!(whole.output(), output, "round {round}");
-        assert!((0..RAM_PAGES).all(|p| whole_memory.page(p) == cut_memory.page(p)), "round {round}");
+        let written: Vec<_> = (0..RAM_PAGES).filter(|&page| whole_memory.is_touched(page)).collect();
+        saved.sort();
+        assert!(saved.iter().map(|(page, _)| page).eq(&written), "round {round}");
+        assert!(saved.iter().all(|(page, bytes)| whole_memory.page(*page) == bytes), "round {round}");
+        whole_memory.unload(&image);
     }
 }
 

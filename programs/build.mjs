@@ -76,7 +76,7 @@ function buildRust(name, library, options = []) {
 }
 
 function* programs(zig) {
-  const adapters = { drawing: join(HERE, 'adapters/drawing.c'), gif: join(HERE, 'adapters/gif.c') };
+  const adapters = Object.fromEntries(['drawing', 'gif', 'film'].map((name) => [name, join(HERE, `adapters/${name}.c`)]));
   const original = ['dgif_lib.c', 'gifalloc.c', 'gif_err.c', 'gif_font.c', 'gif_hash.c', 'openbsd-reallocarray.c']
     .map((file) => join(GIFLIB, file));
 

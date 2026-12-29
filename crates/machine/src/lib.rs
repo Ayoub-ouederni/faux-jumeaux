@@ -28,23 +28,26 @@ mod duel;
 mod execute;
 mod image;
 mod memory;
+pub mod slice;
 
 pub use duel::{
-    duel, first_difference, rewrite_allowance, rule_on_original, rule_on_rewrite, DoesNotFit, Limits,
-    MINIMUM_ALLOWANCE, SLOWDOWN,
+    first_difference, rewrite_allowance, rule_on_original, rule_on_rewrite, run_original, run_rewrite,
+    uses_too_much_memory, DoesNotFit, Limits, Original, MINIMUM_ALLOWANCE, MINIMUM_MEMORY, SLOWDOWN,
 };
 pub use execute::{Machine, State};
 pub use image::{BadImage, Image, HEADER_LEN, MAGIC};
 pub use memory::Memory;
 
 /// Memory of the simulated computer, in bytes.
-pub const RAM_SIZE: usize = 2 << 20;
+pub const RAM_SIZE: usize = 16 << 20;
 /// Longest code a program may have, in bytes.
 pub const MAX_CODE: usize = 64 << 10;
 /// Smallest stack a program may ask for, in bytes.
 pub const MIN_STACK: usize = 1 << 10;
 /// Longest output a program may write, in bytes.
 pub const MAX_OUTPUT: usize = 128 << 10;
+/// Most bytes one call can write. (One call can read the whole input.)
+pub const MAX_TRANSFER: usize = 64 << 10;
 /// Longest input, in bytes. It has to fit in one transaction with room to spare.
 pub const MAX_INPUT: usize = 60_000;
 /// Largest program file, in bytes: one Soroban storage entry, minus its key.
@@ -60,7 +63,7 @@ pub mod call {
     pub const EXIT: u32 = 0;
     /// `read(buffer, length) -> count`: takes the next bytes of the input, 0 at the end.
     pub const READ: u32 = 1;
-    /// `write(buffer, length)`: appends to the output.
+    /// `write(buffer, length)`: appends to the output, at most [`MAX_TRANSFER`](crate::MAX_TRANSFER) bytes.
     pub const WRITE: u32 = 2;
     /// `out_of_memory()`: the heap is full. Never counts as a difference.
     pub const OUT_OF_MEMORY: u32 = 3;
@@ -94,11 +97,21 @@ pub enum Stop {
     BadInstruction = 8,
 }
 
+impl Stop {
+    pub fn from_number(number: u32) -> Option<Stop> {
+        use Stop::*;
+        [Exit, Paused, HeapFull, StackFull, OutOfScope, OutputFull, BadAccess, BadJump, BadInstruction]
+            .into_iter()
+            .find(|stop| *stop as u32 == number)
+    }
+}
+
 /// The outcome of a comparison.
 ///
 /// Only [`Verdict::is_difference`] ever costs the author of the rewrite anything. Running out of
-/// memory is never a difference: an input that merely announces a huge size would exhaust both
-/// programs in different ways without either of them being wrong.
+/// memory is not a difference, unless the parties agreed on it beforehand (see
+/// [`uses_too_much_memory`]): an input that merely announces a huge size would exhaust both programs in
+/// different ways without either of them being wrong.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u32)]
 pub enum Verdict {
@@ -121,10 +134,14 @@ pub enum Verdict {
     /// No verdict: the original did not finish within the agreed number of steps, or wrote more than
     /// [`MAX_OUTPUT`] bytes.
     OriginalTooLong = 8,
+    /// Same answer, or out of memory, but the rewrite used too many times the memory of the original.
+    /// Only if the parties agreed that this is a difference.
+    RewriteTooHungry = 9,
 }
 
 impl Verdict {
     pub fn is_difference(self) -> bool {
-        matches!(self, Verdict::DifferentOutput | Verdict::RewriteCrashed | Verdict::RewriteTooSlow)
+        use Verdict::*;
+        matches!(self, DifferentOutput | RewriteCrashed | RewriteTooSlow | RewriteTooHungry)
     }
 }

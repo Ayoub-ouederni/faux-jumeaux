@@ -14,6 +14,7 @@ mod arena;
 mod claims;
 mod error;
 mod events;
+mod long;
 mod pacts;
 mod programs;
 mod trials;
@@ -21,14 +22,18 @@ mod types;
 
 pub use error::Error;
 pub use faux_jumeaux_machine::{MAX_INPUT, MAX_PROGRAM};
-pub use types::{Answer, Pact, Report, Stage, Status, Terms, Trial, Trials, Verdict, Winner};
+pub use types::{
+    Answer, LongClaim, LongStage, Pact, Report, Stage, Status, Terms, Trial, Trials, Verdict, Winner,
+};
 
 use soroban_sdk::{contract, contractimpl, Address, Bytes, BytesN, Env};
 
 /// Steps both programs may use together in one transaction.
 pub const STEPS_PER_TRANSACTION: u32 = 1_100_000;
-/// Largest `max_steps` of a pact.
-pub const MAX_STEP_LIMIT: u32 = 200_000_000;
+/// Largest `max_steps` of a pact. The rewrite may use four times as many, which still fits in 32 bits.
+pub const MAX_STEP_LIMIT: u32 = 1_000_000_000;
+/// Steps of the original beyond which a trial may not have the time to end. A long claim has.
+pub const LONGEST_TRIAL: u32 = 200_000_000;
 pub const BASIS_POINTS: u32 = 10_000;
 /// Ledgers in a day, at 5 seconds each.
 pub const DAY: u32 = 17_280;
@@ -45,8 +50,17 @@ pub const MAX_TRIAL_WINDOW: u32 = 7 * DAY;
 /// A million steps of the original may mean four more of the rewrite: five transactions, one per
 /// ledger. This is twice that.
 pub const TRIAL_LEDGERS_PER_MILLION_STEPS: u32 = 10;
+/// Shortest `contest_window`, on top of the reveal delay: two minutes. Real pacts should allow days.
+pub const MIN_CONTEST_WINDOW: u32 = 24;
+/// Ledgers left to settle a long claim before the claims that come after it stop waiting: an hour.
+pub const SETTLE_GRACE: u32 = 720;
+/// Longest list of a long claim, in slices of both runs.
+pub const MAX_SLICES: u32 = 16_384;
+/// Fingerprints per storage entry, and per call of `long_list`: 32 KB.
+pub const RECORDS_PER_ENTRY: u32 = 1_024;
 /// First bytes of what a commitment hashes, so that it can mean nothing else.
 pub const COMMITMENT_DOMAIN: &[u8] = b"faux-jumeaux/claim/1";
+pub const CONTEST_DOMAIN: &[u8] = b"faux-jumeaux/contest/1";
 
 #[contract]
 pub struct FauxJumeaux;
@@ -67,8 +81,9 @@ impl FauxJumeaux {
         rewrite: BytesN<32>,
         input: Bytes,
         max_steps: u32,
+        memory_factor: u32,
     ) -> Result<Report, Error> {
-        programs::compare(&env, &original, &rewrite, &input, max_steps)
+        programs::compare(&env, &original, &rewrite, &input, max_steps, memory_factor)
     }
 
     /// The client proposes a pact and hands over the amount held back.
@@ -128,6 +143,66 @@ impl FauxJumeaux {
         trials::advance(&env, pact, trial, steps)
     }
 
+    /// Opens a long claim for a committed input, for runs that no number of transactions could replay in
+    /// full. Takes the bond. The numbers are those of the slices of the original and of the rewrite.
+    pub fn long_open(
+        env: Env,
+        pact: u64,
+        hunter: Address,
+        salt: BytesN<32>,
+        input: Bytes,
+        original_slices: u32,
+        rewrite_slices: u32,
+    ) -> Result<u32, Error> {
+        long::open(&env, pact, hunter, salt, input, (original_slices, rewrite_slices))
+    }
+
+    /// Sends the next fingerprints of the list, 1,024 at a time. Returns how many have arrived.
+    pub fn long_list(env: Env, pact: u64, claim: u32, records: Bytes) -> Result<u32, Error> {
+        long::list(&env, pact, claim, records)
+    }
+
+    /// Shows how both runs end, once the list is complete. The time for contests starts.
+    pub fn long_answer(
+        env: Env,
+        pact: u64,
+        claim: u32,
+        original: Bytes,
+        rewrite: Bytes,
+    ) -> Result<Report, Error> {
+        long::answer(&env, pact, claim, original, rewrite)
+    }
+
+    /// Announces that a slice of a long claim is false, without saying which.
+    pub fn contest_commit(env: Env, pact: u64, claim: u32, commitment: BytesN<32>) -> Result<(), Error> {
+        long::announce_contest(&env, pact, claim, commitment)
+    }
+
+    /// Replays one slice of a long claim from the memory pages shown. If the list is false there, the
+    /// claim is over, and half of the bond goes to `challenger`, the other half to the author of the
+    /// rewrite. If it is not, nothing changes. Returns whether it was false.
+    pub fn contest(
+        env: Env,
+        pact: u64,
+        claim: u32,
+        challenger: Address,
+        salt: BytesN<32>,
+        slice: u32,
+        proof: Bytes,
+    ) -> Result<bool, Error> {
+        long::contest(&env, pact, claim, challenger, salt, slice, proof)
+    }
+
+    /// Ends a long claim nobody proved wrong: returns the bond, and pays for the difference.
+    pub fn long_settle(env: Env, pact: u64, claim: u32) -> Result<(), Error> {
+        long::settle(&env, pact, claim)
+    }
+
+    /// Gives up a long claim whose list is not complete, and returns the bond.
+    pub fn long_withdraw(env: Env, pact: u64, claim: u32) -> Result<(), Error> {
+        long::withdraw(&env, pact, claim)
+    }
+
     /// Pays a hunter who had to wait for earlier trials to end.
     pub fn settle(env: Env, pact: u64) -> Result<(), Error> {
         claims::settle(&env, pact)
@@ -154,6 +229,10 @@ impl FauxJumeaux {
 
     pub fn trial(env: Env, pact: u64, trial: u32) -> Result<Trial, Error> {
         trials::load(&env, pact, trial)
+    }
+
+    pub fn long_claim(env: Env, pact: u64, claim: u32) -> Result<LongClaim, Error> {
+        long::load(&env, pact, claim)
     }
 
     pub fn has_program(env: Env, program: BytesN<32>) -> bool {

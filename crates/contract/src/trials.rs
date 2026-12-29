@@ -12,8 +12,8 @@
 //! every trial has the same limited time, set in the terms.
 
 use faux_jumeaux_machine::{
-    rewrite_allowance, rule_on_original, rule_on_rewrite, Machine, Memory, State, Stop, Verdict,
-    MAX_OUTPUT, PAGE_SIZE, RAM_PAGES,
+    rewrite_allowance, rule_on_original, rule_on_rewrite, uses_too_much_memory, Machine, Memory, State,
+    Stop, Verdict, MAX_OUTPUT, PAGE_SIZE, RAM_PAGES,
 };
 use soroban_sdk::{Address, Bytes, BytesN, Env, IntoVal, TryFromVal, Val};
 
@@ -25,7 +25,9 @@ use crate::{claims, pacts, programs, Error, DAY};
 /// Output is put away in larger pages than memory: it is only ever appended to.
 const OUTPUT_PAGE: usize = 4096;
 const REGISTERS_LEN: usize = 32 * 4;
-const PAGE_SET_LEN: usize = RAM_PAGES / 8;
+
+/// A set of memory pages, one bit for each.
+type PageSet = [u8; RAM_PAGES / 8];
 
 /// The temporary entries of one trial. They all live as long as the trial may last.
 struct Shelf<'e> {
@@ -66,17 +68,17 @@ impl Shelf<'_> {
         Key::TrialOutput(self.pact, self.number, side, page as u32)
     }
 
-    /// Brings back pages `from..to` of an output of `len` bytes.
+    /// Brings back some pages of an output.
     fn take_output(
         &self,
         side: Side,
-        memory: &mut Memory,
+        output: &mut [u8],
         pages: core::ops::Range<usize>,
     ) -> Result<(), Error> {
         for page in pages {
             let start = page * OUTPUT_PAGE;
             let end = (start + OUTPUT_PAGE).min(MAX_OUTPUT);
-            self.take_page(&self.output_key(side, page), &mut memory.output_mut()[start..end])?;
+            self.take_page(&self.output_key(side, page), &mut output[start..end])?;
         }
         Ok(())
     }
@@ -109,14 +111,7 @@ pub fn open(
 
     let now = env.ledger().sequence();
     let expires = now + pact.terms.trial_window;
-    let waits_until = pact.trials.running_until(now);
-    if waits_until == 0 {
-        pact.trials.running = 0;
-    }
-    pact.trials.opened += 1;
-    pact.trials.running += 1;
-    pact.trials.last_expiry = expires;
-    let number = pact.trials.opened;
+    let (number, waits_until) = pact.trials.open(now, expires);
     pacts::save(env, id, &pact);
 
     let hash: BytesN<32> = env.crypto().sha256(&input).into();
@@ -163,7 +158,7 @@ pub fn advance(env: &Env, id: u64, number: u32, steps: u32) -> Result<Trial, Err
     trial.stage = run(&shelf, &pact.terms, &trial, steps)?;
     save(env, id, number, &trial, life + DAY);
     if let Stage::Ruled(report) = &trial.stage {
-        pact.trials.running -= 1;
+        pact.trials.close(now, trial.expires);
         let hunter = trial.hunter.clone();
         claims::conclude(env, id, pact, hunter, number, trial.waits_until, report.clone());
     }
@@ -182,26 +177,28 @@ fn run(shelf: &Shelf, terms: &Terms, trial: &Trial, steps: u32) -> Result<Stage,
         Stage::Ruled(_) => return Err(Error::TrialOver),
     };
     with_arena(|arena| {
-        let memory = &mut arena.rewrite;
+        let memory = &mut arena.memory;
         let image = programs::load(env, program, memory)?;
         let input: Bytes = shelf.take(&Key::TrialInput(shelf.pact, shelf.number))?;
         let input = programs::load_input(&input, &mut arena.input)?;
 
         // Take the computer out. The first step of each program starts from nothing.
-        let mut pages = [0; PAGE_SET_LEN];
+        let mut kept: PageSet = [0; RAM_PAGES / 8];
+        let mut touched: PageSet = [0; RAM_PAGES / 8];
         let mut written = 0;
         let mut machine = if done == 0 {
             Machine::start(memory, &image, input)
         } else {
             let saved: SavedRun = shelf.take(&shelf.run_key(side))?;
-            saved.pages.copy_into_slice(&mut pages);
-            for page in pages_in(&pages) {
+            saved.pages.copy_into_slice(&mut kept);
+            saved.written.copy_into_slice(&mut touched);
+            for page in pages_in(&kept) {
                 shelf.take_page(&shelf.page_key(page), memory.page_mut(page))?;
             }
             written = saved.output_len as usize;
             if written % OUTPUT_PAGE != 0 {
                 let last = written / OUTPUT_PAGE;
-                shelf.take_output(side, memory, last..last + 1)?;
+                shelf.take_output(side, memory.output_mut(), last..last + 1)?;
             }
             Machine::resume(memory, &image, input, &unpack(&saved)).ok_or(Error::TrialExpired)?
         };
@@ -211,20 +208,23 @@ fn run(shelf: &Shelf, terms: &Terms, trial: &Trial, steps: u32) -> Result<Stage,
         let output_len = state.output_len as usize;
         TrialAdvanced { pact: shelf.pact, trial: shelf.number, side, steps: state.steps }
             .publish(env);
+        for page in memory.touched_pages() {
+            touched[page / 8] |= 1 << (page % 8);
+        }
 
         // Not finished: put it away.
         if stop == Stop::Paused && state.steps <= limit {
-            for page in (0..RAM_PAGES).filter(|&page| memory.is_touched(page)) {
-                let known = pages[page / 8] >> (page % 8) & 1 != 0;
+            for page in memory.touched_pages() {
+                let known = kept[page / 8] >> (page % 8) & 1 != 0;
                 if !known && image.is_blank(page) && is_zero(memory.page(page)) {
                     // Filled with zeroes, as it was: programs do that to large buffers.
                     continue;
                 }
-                pages[page / 8] |= 1 << (page % 8);
+                kept[page / 8] |= 1 << (page % 8);
                 shelf.put(&shelf.page_key(page), &Bytes::from_slice(env, memory.page(page)));
             }
             shelf.put_output(side, memory, written, output_len);
-            shelf.put(&shelf.run_key(side), &pack(env, &state, &pages));
+            shelf.put(&shelf.run_key(side), &pack(env, &state, &kept, &touched));
             return Ok(match &trial.stage {
                 Stage::Rewrite(original, _) => Stage::Rewrite(original.clone(), state.steps),
                 _ => Stage::Original(state.steps),
@@ -232,13 +232,16 @@ fn run(shelf: &Shelf, terms: &Terms, trial: &Trial, steps: u32) -> Result<Stage,
         }
 
         // Finished: bring back the rest of its output, to weigh all of it.
-        shelf.take_output(side, memory, 0..written / OUTPUT_PAGE)?;
-        let answer = programs::answer(env, &state, memory.output(output_len));
+        shelf.take_output(side, memory.output_mut(), 0..written / OUTPUT_PAGE)?;
+        let pages = touched.iter().map(|byte| byte.count_ones()).sum();
+        let answer = programs::answer(env, &state, pages, memory.output(output_len));
         let (verdict, original, rewrite) = match &trial.stage {
             Stage::Rewrite(original, _) => {
                 let same =
                     original.exit_code == answer.exit_code && original.output == answer.output;
-                (rule_on_rewrite(stop, same), original.clone(), answer)
+                let too_hungry =
+                    uses_too_much_memory(terms.memory_factor, original.pages, stop, pages);
+                (rule_on_rewrite(stop, same, too_hungry), original.clone(), answer)
             }
             _ => match rule_on_original(stop) {
                 Ok(()) => {
@@ -250,11 +253,11 @@ fn run(shelf: &Shelf, terms: &Terms, trial: &Trial, steps: u32) -> Result<Stage,
         };
         let mut first_difference = None;
         if verdict == Verdict::DifferentOutput {
-            let expected = &mut arena.original;
+            let expected = &mut arena.expected;
             let expected_len = original.output_len as usize;
             shelf.take_output(Side::Original, expected, 0..expected_len.div_ceil(OUTPUT_PAGE))?;
             first_difference =
-                programs::locate(verdict, expected.output(expected_len), memory.output(output_len));
+                programs::locate(verdict, &expected[..expected_len], memory.output(output_len));
         }
         Ok(Stage::Ruled(Report {
             verdict: verdict.into(),
@@ -267,7 +270,7 @@ fn run(shelf: &Shelf, terms: &Terms, trial: &Trial, steps: u32) -> Result<Stage,
     })
 }
 
-fn pages_in(set: &[u8; PAGE_SET_LEN]) -> impl Iterator<Item = usize> + '_ {
+fn pages_in(set: &PageSet) -> impl Iterator<Item = usize> + '_ {
     let bytes = set.iter().enumerate().filter(|(_, byte)| **byte != 0);
     bytes.flat_map(|(i, byte)| (0..8).filter(move |bit| byte >> bit & 1 != 0).map(move |bit| 8 * i + bit))
 }
@@ -276,7 +279,7 @@ fn is_zero(page: &[u8]) -> bool {
     page.chunks_exact(8).all(|word| word == [0; 8])
 }
 
-fn pack(env: &Env, state: &State, pages: &[u8; PAGE_SET_LEN]) -> SavedRun {
+fn pack(env: &Env, state: &State, pages: &PageSet, written: &PageSet) -> SavedRun {
     let mut registers = [0; REGISTERS_LEN];
     for (bytes, register) in registers.chunks_exact_mut(4).zip(state.registers) {
         bytes.copy_from_slice(&register.to_le_bytes());
@@ -288,6 +291,7 @@ fn pack(env: &Env, state: &State, pages: &[u8; PAGE_SET_LEN]) -> SavedRun {
         input_pos: state.input_pos,
         output_len: state.output_len,
         pages: Bytes::from_array(env, pages),
+        written: Bytes::from_array(env, written),
     }
 }
 

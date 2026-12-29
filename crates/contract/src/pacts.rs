@@ -5,8 +5,8 @@ use soroban_sdk::{token::TokenClient, Address, Env};
 use crate::events::{Paid, PactAccepted, PactCancelled, PactProposed, PactReleased};
 use crate::types::{Key, Pact, Status, Terms, Trials};
 use crate::{
-    programs, Error, BASIS_POINTS, DAY, MAX_CLAIM_WINDOW, MAX_STEP_LIMIT, MAX_TRIAL_WINDOW,
-    MIN_TRIAL_WINDOW, REVEAL_GRACE, TRIAL_LEDGERS_PER_MILLION_STEPS,
+    long, programs, Error, BASIS_POINTS, DAY, LONGEST_TRIAL, MAX_CLAIM_WINDOW, MAX_STEP_LIMIT,
+    MAX_TRIAL_WINDOW, MIN_CONTEST_WINDOW, MIN_TRIAL_WINDOW, REVEAL_GRACE, TRIAL_LEDGERS_PER_MILLION_STEPS,
 };
 
 pub fn load(env: &Env, id: u64) -> Result<Pact, Error> {
@@ -55,7 +55,7 @@ pub fn reveal_until(pact: &Pact) -> u32 {
 
 /// Ledgers a pact accepted now can last, and a day more to pay for it.
 fn longest_life(terms: &Terms) -> u32 {
-    terms.claim_window + terms.reveal_delay + REVEAL_GRACE + terms.trial_window + DAY
+    terms.claim_window + terms.reveal_delay + REVEAL_GRACE + long::longest_life(terms) + DAY
 }
 
 fn check(env: &Env, terms: &Terms) -> Result<(), Error> {
@@ -75,11 +75,20 @@ fn check(env: &Env, terms: &Terms) -> Result<(), Error> {
     if terms.max_steps == 0 || terms.max_steps > MAX_STEP_LIMIT {
         return Err(Error::BadStepLimit);
     }
-    // Long enough for the longest duel these terms allow.
-    let needed =
-        MIN_TRIAL_WINDOW + terms.max_steps.div_ceil(1_000_000) * TRIAL_LEDGERS_PER_MILLION_STEPS;
+    // Long enough for the longest duel these terms allow. Beyond, long claims take over.
+    let needed = MIN_TRIAL_WINDOW
+        + terms.max_steps.min(LONGEST_TRIAL).div_ceil(1_000_000) * TRIAL_LEDGERS_PER_MILLION_STEPS;
     if terms.trial_window < needed || terms.trial_window > MAX_TRIAL_WINDOW {
         return Err(Error::BadTrialWindow);
+    }
+    // Both or neither. The bond has to interest whoever checks, and be split in two.
+    let takes_long_claims = terms.contest_window != 0;
+    let shortest = terms.reveal_delay + MIN_CONTEST_WINDOW;
+    if takes_long_claims != (terms.bond > 1)
+        || terms.bond < 0
+        || takes_long_claims && !(shortest..=MAX_TRIAL_WINDOW).contains(&terms.contest_window)
+    {
+        return Err(Error::BadContestWindow);
     }
     if terms.original == terms.rewrite {
         return Err(Error::SameProgram);
@@ -97,14 +106,7 @@ pub fn propose(env: &Env, id: u64, terms: Terms) -> Result<(), Error> {
         return Err(Error::NumberTaken);
     }
 
-    let token = TokenClient::new(env, &terms.token);
-    let here = env.current_contract_address();
-    let before = token.balance(&here);
-    token.transfer(&terms.client, &here, &terms.amount);
-    if token.balance(&here) - before != terms.amount {
-        return Err(Error::TokenTookAFee);
-    }
-
+    collect(env, &terms.token, &terms.client, terms.amount)?;
     PactProposed {
         pact: id,
         client: terms.client.clone(),
@@ -162,9 +164,21 @@ pub fn release(env: &Env, id: u64) -> Result<(), Error> {
     Ok(())
 }
 
+/// Takes money in. `from` must have signed.
+pub fn collect(env: &Env, token: &Address, from: &Address, amount: i128) -> Result<(), Error> {
+    let token = TokenClient::new(env, token);
+    let here = env.current_contract_address();
+    let before = token.balance(&here);
+    token.transfer(from, &here, &amount);
+    if token.balance(&here) - before != amount {
+        return Err(Error::TokenTookAFee);
+    }
+    Ok(())
+}
+
 /// Sends money out. If the token refuses (no trustline, frozen account), the amount is kept in the
 /// name of the recipient: one account that cannot receive must never block a verdict.
-fn pay(env: &Env, pact: u64, token: &Address, to: &Address, amount: i128) {
+pub fn pay(env: &Env, pact: u64, token: &Address, to: &Address, amount: i128) {
     if amount == 0 {
         return;
     }

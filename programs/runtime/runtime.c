@@ -7,7 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define RAM_SIZE (2u << 20)
+#define RAM_SIZE (16u << 20)
+/* The machine takes at most 64 KB at a time. */
+#define MOST_WRITTEN (32u << 10)
 
 __attribute__((naked, used, section(".text.start"))) void _start(void) {
   __asm__("call main\n li a7, 0\n ecall\n");
@@ -24,7 +26,14 @@ static size_t call(size_t number, size_t first, size_t second) {
 }
 
 size_t fj_read(void *buffer, size_t length) { return call(1, (size_t)buffer, length); }
-void fj_write(const void *buffer, size_t length) { call(2, (size_t)buffer, length); }
+void fj_write(const void *buffer, size_t length) {
+  for (const char *next = buffer; length > 0;) {
+    size_t piece = length < MOST_WRITTEN ? length : MOST_WRITTEN;
+    call(2, (size_t)next, piece);
+    next += piece;
+    length -= piece;
+  }
+}
 void fj_write_int(int value) { fj_write(&value, sizeof value); }
 
 _Noreturn void exit(int code) { call(0, (size_t)code, 0); __builtin_unreachable(); }

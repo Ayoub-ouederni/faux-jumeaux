@@ -1,5 +1,7 @@
 #![allow(dead_code)]
 
+pub mod claims;
+
 use std::cell::Cell;
 
 use faux_jumeaux::{FauxJumeaux, FauxJumeauxClient, Terms};
@@ -77,9 +79,12 @@ impl World {
             original: self.publish(original),
             rewrite: self.publish(rewrite),
             max_steps: MAX_STEPS,
+            memory_factor: 0,
             claim_window: CLAIM_WINDOW,
             reveal_delay: DELAY,
             trial_window: WINDOW,
+            bond: 0,
+            contest_window: 0,
             about: String::from_str(&self.env, "test"),
         }
     }
@@ -127,6 +132,10 @@ impl World {
         self.env.ledger().set_sequence_number(now + ledgers);
     }
 
+    pub fn give(&self, who: &Address, amount: i128) {
+        self.token.transfer(&self.client, who, &amount);
+    }
+
     /// Money held by the client, the author, the hunter and the contract.
     pub fn balances(&self) -> [i128; 4] {
         [&self.client, &self.author, &self.hunter, &self.contract.address]
@@ -151,6 +160,7 @@ pub mod asm {
     pub const A1: u32 = 11;
     pub const T0: u32 = 5;
     pub const T1: u32 = 6;
+    pub const T2: u32 = 7;
     pub const SP: u32 = 2;
     pub const A7: u32 = 17;
 
@@ -224,6 +234,16 @@ pub fn echo_with(body: &[u32]) -> Vec<u8> {
         ECALL,
     ]);
     program(&code)
+}
+
+/// Where [`fill`] starts to write.
+pub const FAR: u32 = 0x10_0000;
+
+/// Writes to this many pages of 1 KB, a multiple of 4.
+pub fn fill(pages: u32) -> [u32; 5] {
+    use asm::*;
+    assert_eq!(pages % 4, 0);
+    [lui(T1, FAR), lui(T2, FAR + (pages << 10)), sw(T1, T1, 0), addi(T1, T1, 1024), bne(T1, T2, -2)]
 }
 
 /// The echo, except that on input 42 it does `then` first.

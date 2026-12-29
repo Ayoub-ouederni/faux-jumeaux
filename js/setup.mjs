@@ -2,13 +2,15 @@
 // page itself if the test network was reset.
 import { FauxJumeaux, Keypair, NetworkTrouble, nameOf } from './stellar.mjs';
 
-/** The programs every visitor needs, by file name in programs/built/. Those of js/lineup.mjs come when they are asked for. */
+/** The programs every visitor needs, by file name in programs/built/. The others come when they are asked for. */
 export const PROGRAMS = [
   'drawing-original', 'drawing-published', 'drawing-fixed',
   'gif-original', 'gif-published', 'gif-fixed',
   'cheat-original', 'cheat-honest', 'cheat-forever', 'cheat-rewrites-itself', 'cheat-trespasser',
   'cheat-glutton', 'cheat-dodger', 'template-original', 'template-rewrite',
 ];
+/** The film, which takes a billion steps. */
+export const FILM = ['film-original', 'film-published', 'film-fixed'];
 
 /**
  * @param {Record<string, Uint8Array>} programs the files, by name

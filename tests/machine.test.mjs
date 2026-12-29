@@ -5,8 +5,9 @@ import { test } from 'node:test';
 
 import { Hunter } from '../js/hunter.mjs';
 import { readImage } from '../js/image.mjs';
+import { lieAbout } from '../js/liar.mjs';
 import { REAL_TWINS, SUSPECTS, readAnswer } from '../js/lineup.mjs';
-import { Bench, firstDifference, isDifference } from '../js/machine.mjs';
+import { Bench, MAX_STEP_LIMIT, firstDifference, isDifference } from '../js/machine.mjs';
 import * as makers from '../js/makers.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url));
@@ -71,6 +72,15 @@ test('the hunter finds a difference by itself, and makes it small', async () => 
   assert.equal(bench.duel(small).difference, true);
 });
 
+test('the hunter learns: from a single example, it finds what blind damage does not', async () => {
+  const example = [new TextEncoder().encode('{"name":"Ada","born":1815,"x":[1.5,true,null]}')];
+  for (const seed of [1, 2, 3]) {
+    const find = async (options) => new Hunter(await benchFor('json-original', 'json-claude'), example, seed, options).hunt(30_000);
+    assert.ok(await find(), `nothing found with seed ${seed}`);
+    assert.equal(await find({ learns: false }), null);
+  }
+});
+
 test('the line-up: every suspect is told apart by its text, by nothing in an ordinary one, and by the hunter', async () => {
   for (const { original, program: rewrite, text } of SUSPECTS) {
     const bench = await benchFor(original, rewrite);
@@ -97,6 +107,42 @@ test('two real rewrites hold against the hunter', async () => {
     assert.equal(new Hunter(bench, makers[make], 2026).hunt(20_000), null, rewrite);
     assert.ok(new Hunter(bench, makers[make], 2026).hunt(2_000, (verdict) => verdict === 'Same'), 'every input was left out');
   }
+});
+
+test('the film: a billion steps, and the published rewrite covers the wrong eyes', async () => {
+  const film = input('film.bin');
+  const published = await benchFor('film-original', 'film-published');
+  const { verdict, original, rewrite } = published.judge(film, { maxSteps: MAX_STEP_LIMIT });
+  assert.equal(verdict, 'DifferentOutput');
+  assert.ok(original.steps + rewrite.steps > 1e9);
+  const corrected = await benchFor('film-original', 'film-fixed');
+  assert.equal(corrected.judge(film, { maxSteps: MAX_STEP_LIMIT }).verdict, 'Same');
+});
+
+test('a long claim: an honest one stands, and any lie is found, with its proof', async () => {
+  const bench = await benchFor('gif-original', 'gif-published');
+  const picture = input('porsche.gif');
+  const runs = bench.longRuns(picture);
+  assert.deepEqual(runs.map(({ stop }) => stop), ['Exit', 'Exit']);
+  const lists = (some) => some.map(({ records }) => records);
+  assert.equal(bench.findLie(picture, lists(runs)), null);
+  const [first, second] = runs.map(({ records }) => records.length);
+  for (const from of [0, Math.floor(second / 2), second - 1]) {
+    const lie = lieAbout(runs, from);
+    assert.equal(lie[1].records.length, second);
+    const { slice, proof } = bench.findLie(picture, lists(lie));
+    assert.equal(slice, first + from);
+    assert.ok(proof.length > 0 && proof.length < 122_000, `a proof of ${proof.length} bytes`);
+  }
+});
+
+test('the memory clause: a rewrite that needs four times the memory, only if the pact says so', async () => {
+  const poster = input('poster.gif');
+  const bench = await benchFor('gif-original', 'gif-published');
+  const verdict = (memoryFactor) => bench.judge(poster, { memoryFactor }).verdict;
+  assert.deepEqual([0, 2, 3, 4].map(verdict), ['Same', 'RewriteTooHungry', 'RewriteTooHungry', 'Same']);
+  bench.load(program('gif-original'), program('gif-fixed'));
+  assert.equal(verdict(2), 'Same');
 });
 
 test('files that are not programs are refused', async () => {

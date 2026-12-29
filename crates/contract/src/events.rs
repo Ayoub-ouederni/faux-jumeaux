@@ -92,6 +92,42 @@ pub struct WinnerWaits {
 }
 
 #[contractevent]
+pub struct LongOpened {
+    #[topic]
+    pub pact: u64,
+    #[topic]
+    pub claim: u32,
+    #[topic]
+    pub hunter: Address,
+    pub input: BytesN<32>,
+    pub slices: u32,
+}
+
+/// The list of a long claim is complete, and can be contested until the ledger `contest_until`.
+#[contractevent]
+pub struct LongAnswered {
+    #[topic]
+    pub pact: u64,
+    #[topic]
+    pub claim: u32,
+    pub report: Report,
+    pub contest_until: u32,
+}
+
+/// The contract replayed one slice of a long claim. If it was false, the claim is over.
+#[contractevent]
+pub struct SliceReplayed {
+    #[topic]
+    pub pact: u64,
+    #[topic]
+    pub claim: u32,
+    #[topic]
+    pub challenger: Address,
+    pub slice: u32,
+    pub was_false: bool,
+}
+
+#[contractevent]
 pub struct Paid {
     #[topic]
     pub pact: u64,

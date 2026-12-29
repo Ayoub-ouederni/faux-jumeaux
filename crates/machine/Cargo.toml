@@ -8,3 +8,6 @@ repository.workspace = true
 
 [lib]
 doctest = false
+
+[dev-dependencies]
+sha2.workspace = true

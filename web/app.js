@@ -3,15 +3,16 @@ import { PROGRAMS } from '../js/setup.mjs';
 import { TESTNET } from '../js/stellar.mjs';
 import { CheatsPage } from './cheats.js';
 import { Coupon } from './coupon.js';
-import { $, el, fetchBytes, money } from './dom.js';
+import { $, clock, el, fetchBytes, money } from './dom.js';
 import { DrawingPage } from './drawing.js';
+import { FilmPage } from './film.js';
 import { LineupPage } from './lineup.js';
 import { PicturesPage } from './pictures.js';
 import { Purse } from './purse.js';
 import { twins } from './twins.js';
 import { YoursPage } from './yours.js';
 
-const PAGES = { drawings: DrawingPage, lineup: LineupPage, pictures: PicturesPage, cheats: CheatsPage, yours: YoursPage };
+const PAGES = { drawings: DrawingPage, lineup: LineupPage, pictures: PicturesPage, film: FilmPage, cheats: CheatsPage, yours: YoursPage };
 
 async function start() {
   twins($('.twins-left'), $('.twins-right'), $('.twins-news'));
@@ -46,6 +47,10 @@ async function start() {
       void balance.offsetWidth;
       balance.classList.add('has-won');
     }
+  });
+  purse.addEventListener('pending', ({ detail }) => {
+    $('.pending').replaceChildren(...detail.map(({ amount, until }) =>
+      el('li', {}, el('b', {}, `${money(amount)} more at ${clock(until)}`), ', unless somebody proves your long claim false. Leave this page open.')));
   });
   purse.addEventListener('wire', ({ detail: { what, hash, at } }) => {
     const time = at.toLocaleTimeString('en-GB');

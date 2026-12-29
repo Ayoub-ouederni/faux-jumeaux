@@ -67,7 +67,7 @@ int main(void) {
   is not compared.
 - **Say what does not count** with `fj_out_of_scope`. Only the original has this right. Both sides read the
   adapter before they sign, so an exception cannot be added later.
-- **A full memory is never a difference.** The machine has 2 MB. When they are used up, `malloc` stops the
+- **A full memory is never a difference.** The machine has 16 MB. When they are used up, `malloc` stops the
   program with "no verdict" instead of returning a null pointer.
 - **Several files and folders**: `node fj.mjs build adapter.c lib/a.c lib/b.c -I lib/include -D NDEBUG -o a.fj`.
 - **Another language** works if it can produce a static library for `riscv32im` with a C interface. The Rust

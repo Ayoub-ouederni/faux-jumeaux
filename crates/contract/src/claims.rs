@@ -73,7 +73,7 @@ pub fn reveal(
     use_commitment(env, id, &pact, &hunter, &salt, &input)?;
     let terms = &pact.terms;
     let report =
-        programs::compare(env, &terms.original, &terms.rewrite, &input, terms.max_steps)?;
+        programs::compare(env, &terms.original, &terms.rewrite, &input, terms.max_steps, terms.memory_factor)?;
     // Comes after every trial opened so far.
     let turn = pact.trials.opened + 1;
     let waits_until = pact.trials.running_until(env.ledger().sequence());
