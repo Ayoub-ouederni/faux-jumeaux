@@ -1,0 +1,23 @@
+[package]
+name = "giflib-fixed"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+giflib-rs = { path = "../../third_party/giflib-rs-d713221" }
+
+[patch.crates-io]
+libc = { path = "../libc" }
+safer_cffi = { path = "../../third_party/safer_cffi-ebc2a72" }
+
+[profile.release]
+opt-level = 2
+panic = "abort"
+lto = true
+codegen-units = 1
+
+[workspace]

@@ -1,0 +1,6 @@
+# The few declarations giflib-rs needs from the `libc` crate, which does not know this target.
+[package]
+name = "libc"
+version = "0.2.192"
+edition = "2021"
+license = "Apache-2.0"
