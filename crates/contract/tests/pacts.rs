@@ -137,6 +137,35 @@ fn bad_terms_are_refused_by_name() {
     assert_eq!(world.balances(), [10 * AMOUNT, 0, 0, 0]);
 }
 
+/// A token that keeps one unit of every transfer for itself.
+mod greedy_token {
+    use soroban_sdk::{contract, contractimpl, Address, Env};
+
+    #[contract]
+    pub struct GreedyToken;
+
+    #[contractimpl]
+    impl GreedyToken {
+        pub fn balance(env: Env, id: Address) -> i128 {
+            env.storage().instance().get(&id).unwrap_or(0)
+        }
+
+        pub fn transfer(env: Env, _from: Address, to: Address, amount: i128) {
+            let balance = Self::balance(env.clone(), to.clone());
+            env.storage().instance().set(&to, &(balance + amount - 1));
+        }
+    }
+}
+
+#[test]
+fn a_token_that_takes_a_fee_is_refused() {
+    let world = World::new();
+    let mut terms = world.terms(&echo(), &wrong_on_42());
+    terms.token = world.env.register(greedy_token::GreedyToken, ());
+    assert_eq!(refused!(world.contract.try_propose(&99, &terms)), Error::TokenTookAFee);
+    assert_eq!(refused!(world.contract.try_accept(&99)), Error::PactNotFound);
+}
+
 #[test]
 fn publishing_again_prolongs_the_life_of_a_program() {
     let world = World::new();

@@ -84,6 +84,10 @@ running exactly [`js/contract.wasm`](js/contract.wasm). It has no owner and cann
 | A claim copied from somebody else | [`NoSuchCommitment`](https://stellar.expert/explorer/testnet/tx/5584f69eadeeb989565cd45888d33aa42d39d5363c6b3a15866421dc63934335) |
 | The same difference, claimed twice | [`AlreadyPaid`](https://stellar.expert/explorer/testnet/tx/62a2f616f575f3cb8b654c1710b9b03a910276d7f95d513029b837618d5749d9) |
 
+A verdict, even "no", is recorded by a transaction that succeeds. A call that breaks a rule fails, and the details of the
+transaction give the number of the error: 32 is `NoSuchCommitment`, 23 is `AlreadyPaid`, and
+[`error.rs`](crates/contract/src/error.rs) has them all.
+
 All of them are in [`deployments/evidence.json`](deployments/evidence.json). `node check.mjs` reads them back from the
 network. Judging the rectangle cost 0.002 XLM in fees, the 100 × 100 GIF 0.01 XLM.
 
@@ -91,9 +95,9 @@ network. Judging the rectangle cost 0.002 XLM in fees, the 100 × 100 GIF 0.01 X
 
 | Command | What it proves | Needs |
 |---|---|---|
-| `node check.mjs` | The 66 compiled programs match their hashes; the processor passes the official RISC-V tests; the contract online is the one in this folder and rules as this computer does; every transaction above says what we say | Node, 15 seconds |
+| `node check.mjs` | The 66 compiled programs match their hashes; the processor passes 50 of the 51 official RISC-V tests (the last one rewrites its own code, which is forbidden here); the contract online is the one in this folder and rules as this computer does; the transactions above succeeded or failed as we say, and their inputs, judged again, give the same verdicts | Node, 15 seconds |
 | `npm test` | The machine, the hunter and the network code | Node |
-| `cargo test` | 48 tests of the contract and the processor: every verdict, every refusal, money in equals money out, random programs against a second processor | Rust 1.101.0 |
+| `cargo test` | 49 tests of the contract and the processor: every verdict, every refusal, money in equals money out, random programs against a second processor | Rust 1.101.0 |
 | `node tools/build.mjs` | The contract and the page's processor are rebuilt from source, byte for byte | Rust, Stellar CLI 30.1.0 |
 | `node tests/native.mjs 1000` | giflib on the simulated processor answers like giflib compiled for your computer, on 1,000 damaged files | Node, downloads Zig |
 | `node programs/build.mjs` | Every program is rebuilt from source, byte for byte | Rust, downloads Zig |
