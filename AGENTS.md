@@ -35,6 +35,7 @@ npm run test:page        # the page like a visitor, on the test network, in thre
 | `cli/watch.mjs` | `node fj.mjs watch`: guards pacts by itself | |
 | `crates/machine/tests/edges.rs` | Every limit of the machine, tried on both sides | a new limit belongs there |
 | `crates/contract/tests/storms.rs` | Random calls, honest and dishonest; the money must add up after each | a new call of the contract belongs there too |
+| `crates/contract/tests/records.rs` | Events, how long each entry is kept, and the exact limits | a new event, entry or limit belongs there |
 | `tests/sail` | The referee that runs our programs on the official model | |
 | `tools/hunters.mjs` | Measures the hunter against one that learns nothing | the numbers in the README |
 | `js/liar.mjs` | A hunter who lies in a long claim, for the page, the tests and `tools/evidence.mjs` | |

@@ -14,8 +14,9 @@ changed. After every call:
 - a true claim has never been refuted, and the first false slice of a lie has never survived its replay;
 - the call has answered, or has been refused under a name of [`error.rs`](crates/contract/src/error.rs): no crash.
 
-At the end of each series, time passes, and ordinary calls must empty the contract to the last unit. In 320 series, 42,632
-calls, all of this held. `cargo test` plays 40 of them, `FJ_ROUNDS=8 cargo test --test storms` all 320.
+At the end of each series, time passes, and ordinary calls must empty the contract to the last unit. In 320 series, 41,918
+calls of which 13,061 were accepted, all of this held. `cargo test` plays 40 series, `FJ_ROUNDS=8 cargo test --test
+storms` all 320.
 
 ## The processor: the official model
 
@@ -25,8 +26,8 @@ A verdict is worth what the processor is worth. This one is compared with three 
   rewrites its own code, which is forbidden here (`node check.mjs`);
 - a second processor, written as plainly as possible, on random programs (`cargo test`);
 - [Sail](https://github.com/riscv/sail-riscv), the model RISC-V International has adopted as the official one
-  (`node tests/sail.mjs`, three minutes). The 84 programs of this repository, over 1,814 runs and ten million steps, end
-  with the same registers, the same output and the same number of steps; 34 more runs were left out, too long or stopped by a
+  (`node tests/sail.mjs`, three minutes). The 84 programs of this repository, over 1,836 runs and ten million steps, end
+  with the same registers, the same output and the same number of steps; 12 more runs were left out, too long or stopped by a
   rule of ours. 4,000 random programs, followed instruction by instruction, leave the same registers and the same memory,
   and stop for the same reason.
 
@@ -35,12 +36,12 @@ bytes of memory refuse every access, whatever its size, so that one check is eno
 
 ## The contract: Scout
 
-[Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 looks for known mistakes in Soroban contracts. It raised 81
+[Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 looks for known mistakes in Soroban contracts. It raised 84
 alerts. We read each of them, and changed nothing:
 
 | Alert | Times | Why we left it |
 |---|---|---|
-| An addition, a subtraction or a multiplication could overflow | 51 | The contract is built with `overflow-checks`: an overflow cancels the transaction, it never gives a wrong number. And none is within reach: amounts and durations are bounded when the pact is proposed (`check` in `pacts.rs`), sizes when they are received |
+| An addition, a subtraction or a multiplication could overflow | 54 | The contract is built with `overflow-checks`: an overflow cancels the transaction, it never gives a wrong number. And none is within reach: amounts and durations are bounded when the pact is proposed (`check` in `pacts.rs`), sizes when they are received |
 | `extend_ttl` with twice the same number | 7 | Wanted: an entry gets the whole life it needs |
 | A loop without a bound | 1 | It has one: it goes over the output, which has a largest size, by pages |
 | Storage changes without an event | 18 | Scout looks at the outer functions only; the events are in those they call. What publishes nothing on purpose: `keep_alive`, one step of a trial, one piece of a list, the announcement of a contest, and `withdraw`, where the token itself publishes the transfer |

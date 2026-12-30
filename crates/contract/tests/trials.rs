@@ -153,7 +153,24 @@ fn show(address: u32) -> [u32; 4] {
     [lui(A0, address), addi(A1, 0, 4), addi(A7, 0, call::WRITE as i32), ECALL]
 }
 
-/// Pages full of zeroes are not stored, but only where the program did not start with something else.
+/// Large buffers filled with zeroes, as `calloc` makes them, are not worth paying for.
+#[test]
+fn blank_pages_are_not_stored() {
+    let world = World::new();
+    let spin = [lui(T2, 0x1_0000), addi(T2, T2, -1), bne(T2, 0, -1)];
+    let mut body = vec![lui(T1, 0x8000), sw(0, T1, 0), sw(T1, T1, 1024)];
+    body.extend(spin);
+    let pact = world.open(&echo_with(&body), &echo());
+    let trial = open_trial(&world, pact, &world.hunter, &[42]);
+    world.contract.trial_step(&pact, &trial, &1_000);
+    let is_stored = |page: u32| {
+        let key = (Symbol::new(&world.env, "TrialPage"), pact, trial, page);
+        world.env.as_contract(&world.contract.address, || world.env.storage().temporary().has(&key))
+    };
+    assert_eq!([32, 33, 34].map(is_stored), [false, true, false]);
+}
+
+/// Nor are they missed, where the program started with something else.
 #[test]
 fn data_erased_by_the_program_stays_erased() {
     let mut code = vec![lui(T1, DATA), sw(0, T1, 0), CUT, CUT];
@@ -161,13 +178,15 @@ fn data_erased_by_the_program_stays_erased() {
     cut_everywhere(&code, &[1, 2, 3, 4], &[0; 4]);
 }
 
-/// Nor where something else was stored before.
+/// Or where something else was stored before.
 #[test]
 fn memory_erased_later_stays_erased() {
-    const FAR: u32 = 0x8000;
-    let mut code = vec![lui(T1, FAR), addi(T0, 0, 7), sw(T0, T1, 0), CUT, CUT, sw(0, T1, 0), CUT, CUT];
-    code.extend(show(FAR));
-    cut_everywhere(&code, &[], &[0; 4]);
+    // Pages 32, 36 and 60: the set of pages has 8 of them in each byte.
+    for far in [0x8000, 0x9000, 0xf000] {
+        let mut code = vec![lui(T1, far), addi(T0, 0, 7), sw(T0, T1, 0), CUT, CUT, sw(0, T1, 0), CUT, CUT];
+        code.extend(show(far));
+        cut_everywhere(&code, &[], &[0; 4]);
+    }
 }
 
 #[test]

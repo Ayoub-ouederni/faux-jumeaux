@@ -13,7 +13,7 @@
 mod arena;
 mod claims;
 mod error;
-mod events;
+pub mod events;
 mod long;
 mod pacts;
 mod programs;
@@ -23,7 +23,7 @@ mod types;
 pub use error::Error;
 pub use faux_jumeaux_machine::{MAX_INPUT, MAX_PROGRAM};
 pub use types::{
-    Answer, LongClaim, LongStage, Pact, Report, Stage, Status, Terms, Trial, Trials, Verdict, Winner,
+    Answer, LongClaim, LongStage, Pact, Report, Side, Stage, Status, Terms, Trial, Trials, Verdict, Winner,
 };
 
 use soroban_sdk::{contract, contractimpl, Address, Bytes, BytesN, Env};
@@ -179,8 +179,9 @@ impl FauxJumeaux {
     }
 
     /// Replays one slice of a long claim from the memory pages shown. If the list is false there, the
-    /// claim is over, and half of the bond goes to `challenger`, the other half to the author of the
-    /// rewrite. If it is not, nothing changes. Returns whether it was false.
+    /// claim is over, and half of the bond goes to `challenger`. The other half goes to the hunter who
+    /// waits for the money of this pact or, if there is none, to the author of the rewrite. If the list
+    /// is true, nothing changes. Returns whether it was false.
     pub fn contest(
         env: Env,
         pact: u64,

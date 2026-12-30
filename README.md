@@ -101,29 +101,29 @@ and the author's side was paid in full (with accounts of ours: nobody named here
 ## On the test network
 
 Contract
-[`CD7IACLPPIHMSV67HKA4AA64AZIEQMBSF7IGPAJHENBQ7NSVJ3B4RO7W`](https://stellar.expert/explorer/testnet/contract/CD7IACLPPIHMSV67HKA4AA64AZIEQMBSF7IGPAJHENBQ7NSVJ3B4RO7W),
+[`CATMER33KSIZH4BMUAFH3FKLFM5AEXFLUHNADYJUL2IQXU6H3PQKF2FN`](https://stellar.expert/explorer/testnet/contract/CATMER33KSIZH4BMUAFH3FKLFM5AEXFLUHNADYJUL2IQXU6H3PQKF2FN),
 running exactly [`js/contract.wasm`](js/contract.wasm). It has no owner and cannot be upgraded.
 
 | What happened | The contract said |
 |---|---|
-| A rectangle inside the picture | [`Same`](https://stellar.expert/explorer/testnet/tx/05b956ee92754a18851abff5250fdba6a62d343bde795d5c31ecd7b195babde9) |
-| A rectangle that sticks out: 50 XLM to the finder, 50 back to the client | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/b32604523187e74d7786565d61d91fa2a76f86ce10f675cad7ccd239d6e672b6) |
-| The same one, against the corrected port | [`Same`](https://stellar.expert/explorer/testnet/tx/e0b297a3d2f6f5f17598771a7be3807dd9fbfa932c96e316a374de769342ae71) |
-| A GIF of 100 × 100 pixels, decoded twice in one transaction (265 million of the 400 million instructions allowed) | [`Same`](https://stellar.expert/explorer/testnet/tx/e5f25d6baea7451d2f9c770c6e9c5e3f1d9f1a2bbcc8b29edb5dd6d5e285e96b) |
-| A GIF of 320 × 200 pixels, judged over several transactions; this is the last | [`Same`](https://stellar.expert/explorer/testnet/tx/89f19fe81f4bc61b8f8cd128cce082c0c976e5a213474ff202299c21bb48f56a) |
-| A finder who cannot receive USDC yet wins 5: the contract keeps them in their name | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/9890c8c82993df711a76d2690898439eb1499d08edc61180a5068426815593f8), then [collected](https://stellar.expert/explorer/testnet/tx/c7ec98aa123d90e3adec3c04b81639dc3454f30968a678a72234e9ba23d9557c) |
-| cJSON and one of its ten rewrites, on `1e400`: 5 XLM to the finder. The nine others were paid for too | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/383189c3b166abf8fe3cf3a8c79bf5bec3218cd88ccc386f10a5e816501f9d0e) |
-| Nobody separated jsmn from jsmn-rs in time: the author gets the 100 XLM | [`release`](https://stellar.expert/explorer/testnet/tx/e6fed521d8dabb07df22482df6ceee576bb8d6f58aa34d84af7373addfd91724) |
-| A film: 1.16 billion steps, 2,296 fingerprints, 20 XLM put down. Nobody could prove the claim false, and the finder got 50 XLM | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/2f532a0348f09794230f0ad3950924cc9cf139bb7d78e84d7940e3be467a0e53), then [paid](https://stellar.expert/explorer/testnet/tx/3ba4a135af3f5de8fc5627a6ff62785e005077109b12e3958a0913579a8d9650) |
-| Somebody doubts a slice of it; the contract replays that slice | [it was true](https://stellar.expert/explorer/testnet/tx/ee6b2f8692c92c729ccc4146884a5444bdeb92c6d3e444817751d235b799b668) |
-| A liar claims that the corrected port differs too | [it was false](https://stellar.expert/explorer/testnet/tx/9a6e758ab072098c59039889fbeed1c5563de4eb2d87cc0c11450538774d232d): the 20 XLM are lost |
-| Somebody lies in a claim to take the prize from whoever comes next. The next finder has to wait, and looks at it | [it was false](https://stellar.expert/explorer/testnet/tx/0295fcecfc9a675fdeb180506131eaa4821eb2b8b7e2b49e17b064327f06b4f8): the finder gets the whole bond, then [the prize](https://stellar.expert/explorer/testnet/tx/5afa52f7e75f5e028711cd60827755ca24b0991c04a5b4c32971d4d3cf236024) |
-| A port that needs 3.5 times the memory of the original, in a pact that allows twice | [paid](https://stellar.expert/explorer/testnet/tx/629476674868426123683406a1af9e60e3a1bc107160091bd16a5466e0f77867) |
-| A rewrite that never answers | [`RewriteTooSlow`](https://stellar.expert/explorer/testnet/tx/9ad5db2424a3fdb95a7e5dd7ab56dd73278ed9f4dd00a2d12da88fa95a5457ca) |
-| A rewrite that replaces its own code | [`RewriteCrashed`](https://stellar.expert/explorer/testnet/tx/7120dd55f9d4a8a4b8a65fa3791e760a238bacd68b886becf7d8a9b26af80c9c) |
-| A file of 48 bytes that announces 400 million pixels, to fake a difference | [`OriginalOutOfMemory`](https://stellar.expert/explorer/testnet/tx/0ce34051525356639136fef175f007a10cee4769771c28fa88391a3fd4916c08) |
-| A claim copied from somebody else | [`NoSuchCommitment`](https://stellar.expert/explorer/testnet/tx/af1ed6df5fb6d24c52efda855defd7ceda8d216932efceb1964c0ef313695b99) |
-| The same difference, claimed twice | [`AlreadyPaid`](https://stellar.expert/explorer/testnet/tx/1a3d05435404da6a161c402e2070a1d30cb81e33930d9b81586b525f89ed1714) |
+| A rectangle inside the picture | [`Same`](https://stellar.expert/explorer/testnet/tx/85af09c1db6d0cd06dde8dfad83f0d2f57c5f52f2c77eb1c21ab15d1514eca07) |
+| A rectangle that sticks out: 50 XLM to the finder, 50 back to the client | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/6ee99be5bc5dab0481c222943cec72702a14b8427fef25daa2f32ed296d0d88d) |
+| The same one, against the corrected port | [`Same`](https://stellar.expert/explorer/testnet/tx/0444b7916f43b1701ded07aa116dbd826238d93cc5e48a3074bd005975a121d3) |
+| A GIF of 100 × 100 pixels, decoded twice in one transaction (265 million of the 400 million instructions allowed) | [`Same`](https://stellar.expert/explorer/testnet/tx/c509b1c03218d07b672679cf925eafdcac1c6eef54626304bec1f458f964e6fa) |
+| A GIF of 320 × 200 pixels, judged over several transactions; this is the last | [`Same`](https://stellar.expert/explorer/testnet/tx/35a67d041eeefde651fd6a92bc79337b22c35c1a0d8c10dd85118c34ac3236d7) |
+| A finder who cannot receive USDC yet wins 5: the contract keeps them in their name | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/20874618513f56d9c68b34ad0c51909aca95c00877666d95d63df315a9adc758), then [collected](https://stellar.expert/explorer/testnet/tx/80dd0e2aa17f499792b8f000761591cd2cef1bae68f707438ba775abad67a846) |
+| cJSON and one of its ten rewrites, on `1e400`: 5 XLM to the finder. The nine others were paid for too | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/693dd12bff45c50b9f85c72f1f276411be26df862a38e8d8175cd4a22d13a40f) |
+| Nobody separated jsmn from jsmn-rs in time: the author gets the 100 XLM | [`release`](https://stellar.expert/explorer/testnet/tx/f38b3f75f0096750f90ca2ca22c8095d3f42f0257f2f2ae44816bd967f4f7d8c) |
+| A film: 1.16 billion steps, 2,296 fingerprints, 20 XLM put down. Nobody could prove the claim false, and the finder got 50 XLM | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/d0111cbb842bca6248c77c062a193e864449cb96a7e55ff5d5f3611e3ab8b83c), then [paid](https://stellar.expert/explorer/testnet/tx/dc672f6ccb22926c4f9b00aee6cee98251e00695552151f7d803e6b8ab13985b) |
+| Somebody doubts a slice of it; the contract replays that slice | [it was true](https://stellar.expert/explorer/testnet/tx/7d24107bfe849ed20fc5508935754952766b1a30a5015e94c7654d8d280a11ce) |
+| A liar claims that the corrected port differs too | [it was false](https://stellar.expert/explorer/testnet/tx/257e0c6e46b9461a74728c30ea9df2e3fa1cceb4ca6fc01780618d943532ef54): the 20 XLM are lost |
+| Somebody lies in a claim to take the prize from whoever comes next. The next finder has to wait, and looks at it | [it was false](https://stellar.expert/explorer/testnet/tx/43d65612054e10a415e379d4df588e6c30882872a5dfa5d918b4e29630261b0f): the finder gets the whole bond, then [the prize](https://stellar.expert/explorer/testnet/tx/b30a0361740a113d87104bdafbcfebbdec887d6ce0740193f57c53e2e7896c05) |
+| A port that needs 3.5 times the memory of the original, in a pact that allows twice | [paid](https://stellar.expert/explorer/testnet/tx/502c34fe4e0b15eafd33f87ad15e6802f0849090c29c38a8062c05563bfb7ab2) |
+| A rewrite that never answers | [`RewriteTooSlow`](https://stellar.expert/explorer/testnet/tx/c65abe5cabc24157fa7cc11d38acf655a8a0e56cdd35733d5042ebef3874f81a) |
+| A rewrite that replaces its own code | [`RewriteCrashed`](https://stellar.expert/explorer/testnet/tx/56feea37920baa5a55f21a092d8538c55de65fc01e37c3387e9ca4c07edafcf1) |
+| A file of 48 bytes that announces 400 million pixels, to fake a difference | [`OriginalOutOfMemory`](https://stellar.expert/explorer/testnet/tx/18827d5d390abfe30584983f7199958fe45e06b2cfea484f8607c5891a37bda3) |
+| A claim copied from somebody else | [`NoSuchCommitment`](https://stellar.expert/explorer/testnet/tx/bdc8975e4889ab2315bda7ecc8f98e47b9f1dea51cd6bbd3e5aefe0537f3538e) |
+| The same difference, claimed twice | [`AlreadyPaid`](https://stellar.expert/explorer/testnet/tx/aca144ae6f96a87bbebf9a0d88b67fb0bd56c8e980843605cee6c2a448e0b099) |
 
 A verdict, even "no", is recorded by a transaction that succeeds. A call that breaks a rule fails, and the details of the
 transaction give the number of the error: 32 is `NoSuchCommitment`, 23 is `AlreadyPaid`, and
@@ -139,7 +139,7 @@ network. Judging the rectangle cost 0.002 XLM in fees, the 100 × 100 GIF 0.01 X
 |---|---|---|
 | `node check.mjs` | The 84 compiled programs match their hashes; the processor passes 50 of the 51 official RISC-V tests (the last one rewrites its own code, which is forbidden here); the film takes its billion steps; the contract online is the one in this folder and rules as this computer does; the transactions above succeeded or failed as we say, and their inputs, judged again, give the same verdicts and the same fingerprints | Node, 20 seconds |
 | `npm test` | The machine, the hunter and the network code | Node |
-| `cargo test` | 81 tests of the contract and the processor: every verdict, every refusal, money in equals money out after thousands of random calls, random programs against a second processor | Rust 1.101.0 |
+| `cargo test` | 110 tests of the contract and the processor: every verdict, every refusal, money in equals money out after thousands of random calls, random programs against a second processor | Rust 1.101.0 |
 | `node tests/sail.mjs` | The processor does what [the official model of RISC-V](https://github.com/riscv/sail-riscv) does, on our programs and on thousands of random ones | Rust, three minutes, downloads Zig and the model |
 | `node tools/hunters.mjs` | What our hunter finds, and how fast. With `twins`: four million inputs on each of the two rewrites that hold | Node, two minutes, then five |
 | `node tools/build.mjs` | The contract and the page's processor are rebuilt from source, byte for byte | Rust, Stellar CLI 30.1.0 |
@@ -183,7 +183,7 @@ gives, the finder is paid. Until that is settled, however late, the author canno
 There is no long exchange between accuser and accused: one honest checker, one slice, one answer. For this to be safe,
 every slice must fit in a transaction, whatever the program does. We made them as expensive as we could, and the dearest
 took [359 of the 400 million instructions
-allowed](https://stellar.expert/explorer/testnet/tx/23c9e755bba11b67d68e1e7c240a55c8e6b428a5d14803d93844f9df9e9e8ff1),
+allowed](https://stellar.expert/explorer/testnet/tx/e7298318985a5fb1a3a0c498117e7bbba436d68cec52d0205d949bafcc040181),
 on the test network ([`dearest.rs`](crates/contract/tests/dearest.rs)).
 
 ![The last picture of a film, decoded twice. In C, a bar hides the eyes of the second gentleman, as ordered. In Rust, it hides those of the first one too. 28 of the 80 pictures differ, after more than a billion steps.](docs/film.jpg)
@@ -231,9 +231,9 @@ node fj.mjs watch
 It listens to the contract and hunts in every open pact, starting from the words it finds inside the two programs. It
 claims the differences it meets, checks the long claims of others and contests the false ones. Left alone for a minute
 and a half with two pacts on the test network, it [won the
-first](https://stellar.expert/explorer/testnet/tx/e28bff0ddb98633de75f40c1fc658618b39bb0a906983b25e3d90721242eb5fb) and
+first](https://stellar.expert/explorer/testnet/tx/19aac019cc3d7ed487c0237d04d4dd8f1e457b516e1f1bbf99d81911ad4bb00a) and
 [caught a
-liar](https://stellar.expert/explorer/testnet/tx/66c51b5020db555c0476081a2310210d4410cccf4c25f4c4996b8ebaae87df74) in
+liar](https://stellar.expert/explorer/testnet/tx/1ae5ebf2ba53fdd2e800dfd59d25904651ace342d694064a921a9039617cb626) in
 the second.
 
 ## Limits, and what is not finished

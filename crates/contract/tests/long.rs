@@ -2,12 +2,12 @@
 
 mod common;
 
-use common::{asm::*, claims::*, echo_but_on_42, echo_with, program, World, AMOUNT, DELAY, WINDOW};
+use common::{asm::*, claims::*, echo_but_on_42, echo_with, fill, program, World, AMOUNT, DELAY, WINDOW};
 use faux_jumeaux::{
     Error, LongStage, Status, Terms, Verdict, DAY, MIN_CONTEST_WINDOW, REVEAL_GRACE, SETTLE_GRACE,
 };
-use faux_jumeaux_machine::slice::CHECKPOINT_LEN;
-use faux_jumeaux_machine::{call, Stop, HEADER_LEN};
+use faux_jumeaux_machine::slice::{CHECKPOINT_LEN, SLICE_PAGES};
+use faux_jumeaux_machine::{call, Stop, HEADER_LEN, MAX_OUTPUT};
 use soroban_sdk::testutils::{Address as _, MockAuth, MockAuthInvoke};
 use soroban_sdk::{Address, BytesN, IntoVal};
 
@@ -94,6 +94,21 @@ fn an_honest_list_survives_a_contest_of_every_slice() {
 }
 
 /// Every way to be wrong about one slice, in both runs.
+/// The machine ends a slice when it has used as many pages as a proof may show. That one can be shown.
+#[test]
+fn a_slice_that_uses_the_most_pages_can_be_replayed() {
+    let case = Case::new(World::new(), echo_with(&fill(200)), echo_but_on_42(&[addi(T0, 0, 43)]), &[42]);
+    let runs = case.runs();
+    assert_eq!(runs[0].list.len(), 3, "200 pages, 96 at a time");
+    let claim = case.claim(&runs);
+    let shown = prove(&case.files[0], &case.input, 0);
+    assert_eq!(shown[CHECKPOINT_LEN..][..2], (SLICE_PAGES as u16).to_le_bytes());
+    let doubter = Address::generate(&case.world.env);
+    for slice in 0..4 {
+        assert!(!case.contest(claim, &doubter, slice, 3), "slice {slice}");
+    }
+}
+
 #[test]
 fn a_false_slice_costs_the_bond_wherever_it_is() {
     let slices = same().runs()[0].list.len();
@@ -192,6 +207,15 @@ fn a_contest_that_hides_something_is_refused_and_changes_nothing() {
     for length in [0, 100, CHECKPOINT_LEN + 1, CHECKPOINT_LEN + 3, honest.len() - 1, honest.len() - 32] {
         assert_eq!(contest(&honest[..length]), Err(Error::BadProof), "{length} bytes");
     }
+    // A run with a full output is possible, but not this one. A fuller one is not.
+    let with_output = |length: usize| {
+        let mut proof = honest.clone();
+        proof[4 * 34..][..4].copy_from_slice(&(length as u32).to_le_bytes());
+        contest(&proof)
+    };
+    assert_eq!(with_output(MAX_OUTPUT), Err(Error::WrongStart));
+    assert_eq!(with_output(MAX_OUTPUT + 1), Err(Error::BadProof));
+    assert_eq!(with_output(u32::MAX as usize), Err(Error::BadProof));
     // Proof of another slice.
     assert_eq!(contest(&prove(&case.files[0], &case.input, 2)), Err(Error::WrongStart));
     assert!(matches!(case.stage(claim), LongStage::Answered(..)));
@@ -315,6 +339,25 @@ fn nobody_can_speak_for_the_hunter() {
     assert!(as_stranger!(try_long_answer, "long_answer", nothing.clone(), nothing.clone()));
     let invoke = MockAuthInvoke { contract: &contract.address, fn_name: "long_withdraw", args: (case.pact, claim).into_val(env), sub_invokes: &[] };
     assert!(contract.mock_auths(&[MockAuth { address: &stranger, invoke: &invoke }]).try_long_withdraw(&case.pact, &claim).is_err());
+}
+
+/// Fingerprints are kept 1,024 at a time. Here the list needs two entries, and most of it is invented.
+#[test]
+fn a_list_may_be_long() {
+    let case = different();
+    let mut runs = case.runs();
+    let end = runs[0].list.pop().unwrap();
+    runs[0].list.resize(1_500, [9; 32]);
+    runs[0].list.push(end);
+    let true_ones = case.runs()[0].list.len() - 1;
+    let claim = case.claim(&runs);
+    let challenger = Address::generate(&case.world.env);
+    assert!(!case.contest(claim, &challenger, true_ones - 1, 1_501));
+    // The rewrite comes after the original, in the second entry.
+    for slice in 0..runs[1].list.len() {
+        assert!(!case.contest(claim, &challenger, 1_501 + slice, 1_501), "slice {slice} of the rewrite");
+    }
+    assert!(case.contest(claim, &challenger, true_ones, 1_501));
 }
 
 /// A later finder waits for an earlier long claim, and is paid as soon as it turns out to be false.

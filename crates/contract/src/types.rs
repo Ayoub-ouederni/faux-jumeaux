@@ -27,7 +27,8 @@ pub struct Terms {
     pub claim_window: u32,
     /// Ledgers between committing a claim and revealing it.
     pub reveal_delay: u32,
-    /// Ledgers a trial may last. Also the longest time a winner can have to wait for earlier trials.
+    /// Ledgers a trial may last, or a hunter may take to send the list of a long claim. A winner never
+    /// waits longer than this for an earlier trial, but may have to for an earlier long claim.
     pub trial_window: u32,
     /// What a hunter deposits with a long claim, in the token of the pact. Lost if the claim is false.
     pub bond: i128,

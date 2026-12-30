@@ -82,12 +82,12 @@ fn check(env: &Env, terms: &Terms) -> Result<(), Error> {
         return Err(Error::BadTrialWindow);
     }
     // Both or neither. The bond has to interest whoever checks, and be split in two.
-    let takes_long_claims = terms.contest_window != 0;
     let shortest = terms.reveal_delay + MIN_CONTEST_WINDOW;
-    if takes_long_claims != (terms.bond > 1)
-        || terms.bond < 0
-        || takes_long_claims && !(shortest..=MAX_TRIAL_WINDOW).contains(&terms.contest_window)
-    {
+    let agreed = match terms.contest_window {
+        0 => terms.bond == 0,
+        window => terms.bond > 1 && (shortest..=MAX_TRIAL_WINDOW).contains(&window),
+    };
+    if !agreed {
         return Err(Error::BadContestWindow);
     }
     if terms.original == terms.rewrite {

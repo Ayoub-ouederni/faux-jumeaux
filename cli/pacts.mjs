@@ -125,13 +125,13 @@ export async function claim([pact, word], options) {
 export async function submit(contract, hunter, id, terms, bench, input) {
   const { max_steps: maxSteps, memory_factor: memoryFactor } = terms;
   const { verdict, difference, long } = bench.judge(input, { maxSteps, memoryFactor });
-  const onProgress = ({ stage, hash, side, steps, trial, claim, listed, of }) => {
+  const onProgress = ({ stage, hash, report, side, steps, trial, claim, listed, of }) => {
     const news = {
       committed: `sealed claim on the ledger, to be opened in about ${span(terms.reveal_delay)}`,
       opened: claim ? `too long for the contract to run: long claim ${claim} opened, and the bond put down`
         : `too large for one transaction: trial ${trial} opened`,
       advanced: `${side ? 'the rewrite' : 'the original'} has run ${count(steps ?? 0)} steps`,
-      ruled: 'the contract has ruled',
+      ruled: `the contract has ruled: ${report?.verdict}`,
       listed: `${count(listed ?? 0)} of ${count(of ?? 0)} fingerprints listed`,
       answered: 'claim complete: anybody may contest it',
     }[stage];

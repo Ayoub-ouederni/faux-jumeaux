@@ -201,31 +201,36 @@ async function guard() {
   const { open } = await company();
   const { id: easy } = await open('gif-original', 'gif-published');
   const { id: film } = await longClaim('film-original', 'film-fixed', 'film.bin', { ...BILLION, contest_window: 60 }, lieSomewhere);
-  const hash = await command('watch', easy, film, '--minutes', '1.5');
-  note('The watchman: nobody helps it, and it finds a difference between the two GIF decoders', 'DifferentOutput', { hash: hash('the contract has ruled') });
-  note('The watchman: it checks the claim of a liar, and proves it false', 'FalseSlice', { hash: hash('the contract agrees') }, { input: 'film.bin' });
+  const find = await command('watch', easy, film, '--minutes', '1.5');
+  // Which difference it finds changes from one time to the next.
+  const won = find('the contract has ruled: ');
+  note('The watchman: nobody helps it, and it finds a difference between the two GIF decoders', won.said, won);
+  note('The watchman: it checks the claim of a liar, and proves it false', 'FalseSlice', find('the contract agrees'), { input: 'film.bin' });
 }
 
 /** Somebody lies in a first claim, to take the prize from whoever finds a true difference. `node fj.mjs claim` looks at it. */
 async function thief() {
   const input = 'poster.gif';
   const { id } = await longClaim('gif-original', 'gif-published', input, { contest_window: 60 }, lieSomewhere);
-  const hash = await command('claim', id, 'tests/inputs/strange-version.gif');
-  note('The thief: a true difference has to wait for an earlier claim', 'DifferentOutput', { hash: hash('the contract has ruled') });
-  note('The thief: that claim was a lie; the hunter proves it, and gets the whole bond', 'FalseSlice', { hash: hash('the contract agrees') },
-    { input, waited: true });
-  note('The thief: the hunter who told the truth gets 50 XLM', 'settle', { hash: hash('the winner is paid') });
+  const find = await command('claim', id, 'tests/inputs/strange-version.gif');
+  const ruled = find('the contract has ruled: ');
+  note('The thief: a true difference has to wait for an earlier claim', ruled.said, ruled);
+  note('The thief: that claim was a lie; the hunter proves it, and gets the whole bond', 'FalseSlice', find('the contract agrees'), { input, waited: true });
+  note('The thief: the hunter who told the truth gets 50 XLM', 'settle', find('the winner is paid'));
 }
 
 const lieSomewhere = (runs) => lieAbout(runs, Math.floor(runs[1].records.length * Math.random()));
 
-/** Runs `node fj.mjs` with accounts of its own. Returns what finds the transaction that comes after some words. */
+/** Runs `node fj.mjs` with accounts of its own. Returns what finds some words in what it says, and the transaction below. */
 async function command(...words) {
   const folder = mkdtempSync(join(tmpdir(), 'faux-jumeaux-'));
   try {
     const { stdout } = await promisify(execFile)(process.execPath, ['fj.mjs', ...words.map(String)],
       { cwd: ROOT, env: { ...process.env, FJ_ACCOUNTS: join(folder, 'accounts.json') } });
-    return (what) => new RegExp(`${what}.*\\n.*/tx/(\\w+)`).exec(stdout)?.[1] ?? fail(`node fj.mjs ${words.join(' ')}:\n${stdout}`);
+    return (what) => {
+      const [, said, hash] = new RegExp(`${what}(.*)\\n.*/tx/(\\w+)`).exec(stdout) ?? fail(`node fj.mjs ${words.join(' ')}:\n${stdout}`);
+      return { said, hash };
+    };
   } finally {
     rmSync(folder, { recursive: true });
   }
