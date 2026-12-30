@@ -139,7 +139,7 @@ network. Judging the rectangle cost 0.002 XLM in fees, the 100 × 100 GIF 0.01 X
 |---|---|---|
 | `node check.mjs` | The 84 compiled programs match their hashes; the processor passes 50 of the 51 official RISC-V tests (the last one rewrites its own code, which is forbidden here); the film takes its billion steps; the contract online is the one in this folder and rules as this computer does; the transactions above succeeded or failed as we say, and their inputs, judged again, give the same verdicts and the same fingerprints | Node, 20 seconds |
 | `npm test` | The machine, the hunter and the network code | Node |
-| `cargo test` | 110 tests of the contract and the processor: every verdict, every refusal, money in equals money out after thousands of random calls, random programs against a second processor | Rust 1.101.0 |
+| `cargo test` | 114 tests of the contract and the processor: every verdict, every refusal, money in equals money out after thousands of random calls, random programs against a second processor | Rust 1.101.0 |
 | `node tests/sail.mjs` | The processor does what [the official model of RISC-V](https://github.com/riscv/sail-riscv) does, on our programs and on thousands of random ones | Rust, three minutes, downloads Zig and the model |
 | `node tools/hunters.mjs` | What our hunter finds, and how fast. With `twins`: four million inputs on each of the two rewrites that hold | Node, two minutes, then five |
 | `node tools/build.mjs` | The contract and the page's processor are rebuilt from source, byte for byte | Rust, Stellar CLI 30.1.0 |

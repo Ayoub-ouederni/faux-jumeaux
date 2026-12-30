@@ -278,6 +278,16 @@ fn a_trial_left_unfinished_cannot_block_the_money() {
 }
 
 #[test]
+fn a_trial_may_end_at_its_last_ledger() {
+    let world = World::new();
+    let pact = world.open(&echo(), &wrong_on_42());
+    let trial = open_trial(&world, pact, &world.hunter, &[42]);
+    world.wait(WINDOW);
+    finish(&world, pact, trial, || 1_000);
+    assert_eq!(world.token.balance(&world.hunter), REWARD);
+}
+
+#[test]
 fn a_trial_opened_at_the_last_moment_delays_the_author_but_not_for_ever() {
     let world = World::new();
     let pact = world.open(&echo(), &wrong_on_42());

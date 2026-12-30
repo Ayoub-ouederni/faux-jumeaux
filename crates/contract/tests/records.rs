@@ -112,8 +112,11 @@ fn a_trial_tells_how_far_it_is_and_who_has_to_wait() {
     };
     let slow = Address::generate(env);
     let trial = open(&slow, 7);
+    let first = trial;
     let expires = env.ledger().sequence() + WINDOW;
-    told!(world; TrialOpened { pact, trial, hunter: slow, input: hash(world, &[7]), expires });
+    told!(world; TrialOpened { pact, trial, hunter: slow.clone(), input: hash(world, &[7]), expires });
+    open(&slow, 8);
+    let expires = env.ledger().sequence() + WINDOW;
 
     let trial = open(hunter, 42);
     let advanced = |side, steps| TrialAdvanced { pact, trial, side, steps };
@@ -126,6 +129,15 @@ fn a_trial_tells_how_far_it_is_and_who_has_to_wait() {
         advanced(Side::Rewrite, report.rewrite.steps),
         ClaimRuled { pact, hunter: hunter.clone(), report },
         WinnerWaits { pact, hunter: hunter.clone(), waits_until: expires },
+    );
+
+    // One of the earlier trials ends without a difference. That is no news about the winner.
+    contract.trial_step(&pact, &first, &200_000);
+    let Stage::Ruled(report) = contract.trial_step(&pact, &first, &200_000).stage else { panic!() };
+    let steps = report.rewrite.steps;
+    told!(world;
+        TrialAdvanced { pact, trial: first, side: Side::Rewrite, steps },
+        ClaimRuled { pact, hunter: slow, report },
     );
     world.wait(WINDOW);
     contract.settle(&pact);

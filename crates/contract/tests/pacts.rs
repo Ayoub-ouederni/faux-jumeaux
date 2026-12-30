@@ -4,7 +4,8 @@ mod common;
 
 use common::{asm::*, echo_but_on_42, echo_with, World, AMOUNT, CLAIM_WINDOW, DEADLINE, DELAY};
 use faux_jumeaux::{Error, Status, DAY, PROGRAM_LIFE, REVEAL_GRACE};
-use soroban_sdk::testutils::{storage::Persistent as _, Address as _, Ledger as _};
+use soroban_sdk::testutils::storage::{Instance as _, Persistent as _};
+use soroban_sdk::testutils::{Address as _, Ledger as _};
 use soroban_sdk::{Address, BytesN, Symbol};
 
 fn echo() -> Vec<u8> {
@@ -170,10 +171,13 @@ fn a_token_that_takes_a_fee_is_refused() {
 fn publishing_again_prolongs_the_life_of_a_program() {
     let world = World::new();
     let program = world.publish(&echo());
+    // The program, and the contract with it.
     let life = || {
         world.env.as_contract(&world.contract.address, || {
             let key = (Symbol::new(&world.env, "Program"), program.clone());
-            world.env.storage().persistent().get_ttl(&key)
+            let storage = world.env.storage();
+            assert_eq!(storage.instance().get_ttl(), storage.persistent().get_ttl(&key));
+            storage.persistent().get_ttl(&key)
         })
     };
     assert_eq!(life(), PROGRAM_LIFE);

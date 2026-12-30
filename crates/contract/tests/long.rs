@@ -94,6 +94,25 @@ fn an_honest_list_survives_a_contest_of_every_slice() {
 }
 
 /// Every way to be wrong about one slice, in both runs.
+/// The further apart its pages are, the more fingerprints it takes to show them.
+#[test]
+fn a_slice_can_use_pages_all_over_the_memory() {
+    // A page out of 8, 90 times.
+    let mut everywhere = vec![lui(T1, 0x10_0000), addi(T2, 0, 90), sw(T1, T1, 0)];
+    everywhere.extend([addi(T1, T1, 1_024); 8]);
+    everywhere.extend([addi(T2, T2, -1), bne(T2, 0, -10)]);
+    let case = Case::new(World::new(), echo_with(&everywhere), echo_but_on_42(&[addi(T0, 0, 43)]), &[42]);
+    let runs = case.runs();
+    let originals = runs[0].list.len();
+    let claim = case.claim(&runs);
+    let proof = prove(&case.files[0], &case.input, 0);
+    assert!(proof.len() > 90 * 3 * 32, "three fingerprints a page, and the pages themselves are blank");
+    let doubter = Address::generate(&case.world.env);
+    for slice in 0..originals {
+        assert!(!case.contest(claim, &doubter, slice, originals));
+    }
+}
+
 /// The machine ends a slice when it has used as many pages as a proof may show. That one can be shown.
 #[test]
 fn a_slice_that_uses_the_most_pages_can_be_replayed() {
@@ -294,9 +313,11 @@ fn lists_have_to_be_complete_well_made_and_in_time() {
     for wrong in [vec![0; 32], vec![0; 32 * (sizes[0] + sizes[1]) + 1], vec![]] {
         assert_eq!(refused!(contract.try_long_list(&case.pact, &claim, &case.world.bytes(&wrong))), Error::BadList);
     }
+    // The last ledger still counts.
+    case.world.wait(WINDOW);
     case.send_list(claim, &runs);
     assert_eq!(refused!(contract.try_long_list(&case.pact, &claim, &case.world.bytes(&[]))), Error::BadList);
-    case.world.wait(WINDOW + 1);
+    case.world.wait(1);
     assert_eq!(answer(), Error::ListTooLate);
     // Anybody can now close it for the hunter.
     contract.long_withdraw(&case.pact, &claim);
@@ -447,6 +468,36 @@ fn a_claim_nobody_settles_does_not_block_the_others() {
     contract.long_settle(&case.pact, &claim);
     assert_eq!([hunter, &second].map(|who| case.balance(who)), [BOND, REWARD]);
     assert_eq!(contract.pact(&case.pact).trials.answered, 0);
+}
+
+/// Nor can the first come back for the prize later, before the second has collected it.
+#[test]
+fn a_claim_settled_too_late_only_gets_its_bond_back() {
+    let case = different();
+    let World { contract, hunter, .. } = &case.world;
+    let claim = case.claim(&case.runs());
+    let second = wins_a_trial(&case, claim + 1);
+    wait_until_it_expires(&case, claim);
+    contract.long_settle(&case.pact, &claim);
+    contract.settle(&case.pact);
+    assert_eq!([hunter, &second].map(|who| case.balance(who)), [BOND, REWARD]);
+}
+
+/// A difference shown in one transaction comes after every long claim opened before.
+#[test]
+fn a_quick_claim_does_not_overtake_a_long_one() {
+    let echo = echo_with(&[]);
+    let case = Case::new(World::new(), echo, echo_but_on_42(&[addi(T0, 0, 43)]), &[42]);
+    let World { contract, hunter, env, .. } = &case.world;
+    let claim = case.claim(&case.runs());
+    let quick = Address::generate(env);
+    case.world.commit(case.pact, &quick, &[42]);
+    case.world.wait(DELAY);
+    assert!(contract.reveal(&case.pact, &quick, &case.world.salt(), &case.world.bytes(&[42])).difference);
+    assert_eq!(refused!(contract.try_settle(&case.pact)), Error::TooEarlyToSettle);
+    case.wait_for_the_end();
+    contract.long_settle(&case.pact, &claim);
+    assert_eq!([hunter, &quick].map(|who| case.balance(who)), [BOND + REWARD, 0]);
 }
 
 /// However late a claim nobody contested is settled, the author cannot be paid before.

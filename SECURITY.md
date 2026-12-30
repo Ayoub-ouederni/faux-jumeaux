@@ -34,6 +34,31 @@ A verdict is worth what the processor is worth. This one is compared with three 
 Where we differ from the model, on purpose: code cannot be written to, and data cannot be executed; the last three
 bytes of memory refuse every access, whatever its size, so that one check is enough.
 
+## The tests: broken on purpose
+
+Tests that pass say little if they would pass anyway. [cargo-mutants](https://mutants.rs) 27.1 changes the code in one
+place at a time, a `<` into a `<=`, a function that returns 0, and looks whether a test notices.
+
+| | Changes that compile | Noticed | No effect |
+|---|---|---|---|
+| Processor, verdicts, slices | 765 | 740 | 25 |
+| Contract | 454 | 446 | 8 |
+
+"Noticed" is what came out at the end. The first time, more went by. We read each of those: they showed no mistake in the
+contract, but rules that no test protected, such as which of two finders is paid when the first one comes too late. They
+have their tests now.
+
+We also read the 33 that are left. Three are in code that only the compiled contract has, where they do not compile. The
+others change nothing: `|` or `^` between numbers that share no bit, a table with room to spare, a copy of zero bytes, a
+comparison of two numbers that are never equal.
+
+To do it again, in two hours or so:
+
+```sh
+cargo mutants --package faux-jumeaux-machine --test-workspace=true
+cargo mutants --package faux-jumeaux -- --test records --test long --test pacts --test trials --test verdicts
+```
+
 ## The contract: Scout
 
 [Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 looks for known mistakes in Soroban contracts. It raised 84
