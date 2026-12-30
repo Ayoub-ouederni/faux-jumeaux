@@ -16,7 +16,7 @@ import { CHEATS } from '../js/cheats.mjs';
 import { lieAbout } from '../js/liar.mjs';
 import { LINEUP, REAL_TWINS, SUSPECTS } from '../js/lineup.mjs';
 import { Bench } from '../js/machine.mjs';
-import { FILM, PROGRAMS } from '../js/setup.mjs';
+import { FILM, PROGRAMS, publishAll } from '../js/setup.mjs';
 import { Asset, BILLION, Chain, FauxJumeaux, Keypair, ONE, Operation, REVEAL_GRACE, TESTNET, XLM, nameOf } from '../js/stellar.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -24,6 +24,7 @@ const read = (path) => new Uint8Array(readFileSync(ROOT + path));
 const { contract: address } = JSON.parse(readFileSync(`${ROOT}deployments/testnet.json`, 'utf8'));
 const files = Object.fromEntries([...PROGRAMS, ...FILM, ...LINEUP].map((name) => [name, read(`programs/built/${name}.fj`)]));
 files.giant = read('tests/inputs/giant.gif');
+files.dearest = read('tests/dearest.fj');
 
 const evidence = [];
 /** `more` ties a transaction to a program the page talks about, or to a file of tests/inputs. */
@@ -144,15 +145,34 @@ async function longClaim(original, rewrite, file, terms, tell = (runs) => runs) 
 /** A billion steps: an honest hunter, somebody who doubts for nothing, and the payment. */
 async function film() {
   const input = 'film.bin';
-  const { contract, keys: { author }, id, bench, claimed, settle, ...world } = await longClaim('film-original', 'film-published', input, BILLION);
+  const { chain, contract, keys: { author, hunter }, id, bench, claimed, settle, ...world } = await longClaim('film-original', 'film-published', input, BILLION);
   note('The film: a claim about 1.16 billion steps, with 2,296 fingerprints and 20 XLM put down', claimed.report.verdict, claimed, { input });
   // The author may well want to check. Slice 500 is true, like all the others.
-  const run = bench.trace(0, world.input);
-  for (let i = 0; i < 500; i++) run.next();
-  const doubt = await contract.contest(author, id, claimed.value, { slice: 500, proof: run.prove() });
-  if (doubt.value) throw new Error('slice 500 is true');
-  note('The film: somebody doubts a slice, the contract replays it, and it was true', 'TrueSlice', doubt, { input });
-  note('The film: nobody could prove the claim false, and the hunter gets 50 XLM', 'long_settle', await settle(), { program: 'film-published' });
+  note('The film: somebody doubts a slice, the contract replays it, and it was true', 'TrueSlice',
+    await doubt(contract, author, id, claimed.value, bench.trace(0, world.input), 500), { input });
+  const paid = await settle();
+  // A new account of the test network has 10,000 XLM.
+  const fees = 10_050n * ONE - await chain.balance(XLM, hunter.publicKey());
+  note('The film: nobody could prove the claim false, and the hunter gets 50 XLM', 'long_settle', paid,
+    { program: 'film-published', fees: `${Number(fees) / Number(ONE)} XLM for the whole claim` });
+}
+
+/** Contests a slice that is true. */
+async function doubt(contract, who, id, claim, run, slice) {
+  for (let i = 0; i < slice; i++) run.next();
+  const replayed = await contract.contest(who, id, claim, { slice, proof: run.prove() });
+  if (replayed.value) fail(`slice ${slice} is true`);
+  return replayed;
+}
+
+/** The program of crates/contract/tests/dearest.rs whose second slice costs more than any other we could make. */
+async function dearest() {
+  const input = 'rectangle-inside.bin';
+  const helpers = await company();
+  await publishAll(helpers.contract, helpers.keys.client, { dearest: files.dearest });
+  const { contract, keys: { author }, id, bench, claimed, ...world } = await longClaim('dearest', 'cheat-dodger', input);
+  note('The dearest slice we could make, replayed by the contract in one transaction', 'TrueSlice',
+    await doubt(contract, author, id, claimed.value, bench.trace(0, world.input), 1), { input });
 }
 
 /** Somebody claims that the corrected rewrite differs too. Anybody can find where they lie, from what is on the ledger. */
@@ -180,15 +200,32 @@ async function hunger() {
 async function guard() {
   const { open } = await company();
   const { id: easy } = await open('gif-original', 'gif-published');
-  const { id: film, claimed } = await longClaim('film-original', 'film-fixed', 'film.bin', { ...BILLION, contest_window: 60 },
-    (runs) => lieAbout(runs, Math.floor(runs[1].records.length * Math.random())));
+  const { id: film } = await longClaim('film-original', 'film-fixed', 'film.bin', { ...BILLION, contest_window: 60 }, lieSomewhere);
+  const hash = await command('watch', easy, film, '--minutes', '1.5');
+  note('The watchman: nobody helps it, and it finds a difference between the two GIF decoders', 'DifferentOutput', { hash: hash('the contract has ruled') });
+  note('The watchman: it checks the claim of a liar, and proves it false', 'FalseSlice', { hash: hash('the contract agrees') }, { input: 'film.bin' });
+}
+
+/** Somebody lies in a first claim, to take the prize from whoever finds a true difference. `node fj.mjs claim` looks at it. */
+async function thief() {
+  const input = 'poster.gif';
+  const { id } = await longClaim('gif-original', 'gif-published', input, { contest_window: 60 }, lieSomewhere);
+  const hash = await command('claim', id, 'tests/inputs/strange-version.gif');
+  note('The thief: a true difference has to wait for an earlier claim', 'DifferentOutput', { hash: hash('the contract has ruled') });
+  note('The thief: that claim was a lie; the hunter proves it, and gets the whole bond', 'FalseSlice', { hash: hash('the contract agrees') },
+    { input, waited: true });
+  note('The thief: the hunter who told the truth gets 50 XLM', 'settle', { hash: hash('the winner is paid') });
+}
+
+const lieSomewhere = (runs) => lieAbout(runs, Math.floor(runs[1].records.length * Math.random()));
+
+/** Runs `node fj.mjs` with accounts of its own. Returns what finds the transaction that comes after some words. */
+async function command(...words) {
   const folder = mkdtempSync(join(tmpdir(), 'faux-jumeaux-'));
   try {
-    const { stdout } = await promisify(execFile)(process.execPath, ['fj.mjs', 'watch', String(easy), String(film), '--minutes', '1.5'],
+    const { stdout } = await promisify(execFile)(process.execPath, ['fj.mjs', ...words.map(String)],
       { cwd: ROOT, env: { ...process.env, FJ_ACCOUNTS: join(folder, 'accounts.json') } });
-    const hash = (words) => new RegExp(`${words}.*\\n.*/tx/(\\w+)`).exec(stdout)?.[1] ?? fail(`long claim ${claimed.value} on ${film}:\n${stdout}`);
-    note('The watchman: nobody helps it, and it finds a difference between the two GIF decoders', 'DifferentOutput', { hash: hash('the contract has ruled') });
-    note('The watchman: it checks the claim of a liar, and proves it false', 'FalseSlice', { hash: hash('the contract agrees') }, { input: 'film.bin' });
+    return (what) => new RegExp(`${what}.*\\n.*/tx/(\\w+)`).exec(stdout)?.[1] ?? fail(`node fj.mjs ${words.join(' ')}:\n${stdout}`);
   } finally {
     rmSync(folder, { recursive: true });
   }
@@ -212,7 +249,7 @@ async function cheats(turn) {
 
 const thrice = (scene) => () => Promise.all([0, 1, 2].map(scene));
 const SCENES = {
-  drawings, pictures, dollars, film, liar, hunger, guard, cheats: thrice(cheats), lineup: thrice(lineup), twins: () => Promise.all(REAL_TWINS.map(twins)),
+  drawings, pictures, dollars, film, liar, dearest, hunger, guard, thief, cheats: thrice(cheats), lineup: thrice(lineup), twins: () => Promise.all(REAL_TWINS.map(twins)),
 };
 const chosen = process.argv.length > 2 ? process.argv.slice(2) : Object.keys(SCENES);
 for (const name of chosen) if (!Object.hasOwn(SCENES, name)) fail(`${name} is not one of ${Object.keys(SCENES).join(', ')}`);

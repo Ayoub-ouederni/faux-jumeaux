@@ -70,13 +70,16 @@ fn a_different_output_is_paid() {
 
 #[test]
 fn a_different_exit_code_is_paid() {
-    let rewrite = echo_but_on_42(&[addi(A0, 0, 1), addi(A7, 0, 0), ECALL]);
-    let original = echo_but_on_42(&[addi(A0, 0, 2), addi(A7, 0, 0), ECALL]);
-    let (report, paid) = claim(&original, &rewrite, &[42]);
-    assert_eq!((report.verdict, paid), (Verdict::DifferentOutput, true));
-    assert_eq!((report.original.exit_code, report.rewrite.exit_code), (2, 1));
-    // The outputs themselves are equal: both empty.
-    assert_eq!(report.first_difference, None);
+    let exit = |code| [addi(A0, 0, code), addi(A7, 0, call::EXIT as i32), ECALL];
+    for (one, other) in [(2, 1), (0, 1), (1, 0)] {
+        let (report, paid) = claim(&echo_but_on_42(&exit(one)), &echo_but_on_42(&exit(other)), &[42]);
+        assert_eq!((report.verdict, paid), (Verdict::DifferentOutput, true));
+        assert_eq!((report.original.exit_code, report.rewrite.exit_code), (one as u32, other as u32));
+        // The outputs themselves are equal: both empty.
+        assert_eq!(report.first_difference, None);
+    }
+    let longer = [&[addi(0, 0, 0)][..], &exit(3)].concat();
+    assert_eq!(claim(&echo_but_on_42(&exit(3)), &echo_but_on_42(&longer), &[42]).0.verdict, Verdict::Same);
 }
 
 #[test]

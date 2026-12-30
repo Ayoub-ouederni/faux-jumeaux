@@ -157,7 +157,7 @@ const KINDS: [Kind; 1024] = {
             (0x33, 7, 0) => Kind(AND, form::NONE),
             (0x33, _, 2) => Kind(MUL + funct3 as u8, form::NONE),
             // fence: nothing to order on a machine with a single thread
-            (0x0f, ..) => Kind(NOTHING, form::NONE),
+            (0x0f, 0, _) => Kind(NOTHING, form::NONE),
             (0x73, 0, 0) => Kind(ECALL, form::NONE),
             _ => Kind(ILLEGAL, form::NONE),
         };

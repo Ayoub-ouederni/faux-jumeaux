@@ -31,13 +31,12 @@ A verdict is worth what the processor is worth. This one is compared with three 
   and stop for the same reason.
 
 Where we differ from the model, on purpose: code cannot be written to, and data cannot be executed; the last three
-bytes of memory refuse every access, whatever its size, so that one check is enough; `fence.i` does nothing, where a
-processor without that extension may refuse it.
+bytes of memory refuse every access, whatever its size, so that one check is enough.
 
 ## The contract: Scout
 
-[Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 looks for known mistakes in Soroban contracts. It raised 81 alerts. We
-read each of them, and changed nothing:
+[Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 looks for known mistakes in Soroban contracts. It raised 81
+alerts. We read each of them, and changed nothing:
 
 | Alert | Times | Why we left it |
 |---|---|---|

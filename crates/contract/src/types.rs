@@ -73,10 +73,12 @@ pub struct Trials {
     pub running: u32,
     /// Last ledger at which any of them may still end.
     pub last_expiry: u32,
+    /// Long claims that wait to be settled or proven false, however long ago that could have been done.
+    pub answered: u32,
 }
 
 impl Trials {
-    pub const NONE: Trials = Trials { opened: 0, running: 0, last_expiry: 0 };
+    pub const NONE: Trials = Trials { opened: 0, running: 0, last_expiry: 0, answered: 0 };
 
     /// Last ledger at which one of these trials may still end, or 0 if none is running.
     pub fn running_until(&self, now: u32) -> u32 {
@@ -105,6 +107,12 @@ impl Trials {
         if now <= expires {
             self.running -= 1;
         }
+    }
+
+    /// The same, for a long claim that had been answered.
+    pub fn close_answered(&mut self, now: u32, expires: u32) {
+        self.answered -= 1;
+        self.close(now, expires);
     }
 }
 

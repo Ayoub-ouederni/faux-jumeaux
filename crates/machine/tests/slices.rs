@@ -274,6 +274,19 @@ fn a_proof_cannot_lie() {
     assert_eq!(judge(&|parts| parts.from.state.output_len = u32::MAX - 5 - (u32::MAX - 5) % 1024), Err(BadProof::Malformed));
 }
 
+/// Shown twice, a page would be counted twice, or would hide what the slice does to it.
+#[test]
+fn a_page_cannot_be_shown_twice() {
+    let file = image_file(&words(&EXIT), 0x4000, &[]);
+    let (run, _) = trace(&file, &[], 1);
+    let mut parts = Parts::of(&run.proofs[0]);
+    assert_eq!((parts.shown.len(), parts.replay(&run, &run.list[0])), (1, Ok(run.list[1])));
+    parts.shown.push(parts.shown[0]);
+    parts.contents.extend(parts.contents.clone());
+    parts.siblings = parts.siblings.chunks(32).flat_map(|one| [one, one].concat()).collect();
+    assert_eq!(parts.replay(&run, &run.list[0]), Err(BadProof::Malformed));
+}
+
 /// Hiding a page must not turn an honest list into a false one: the slice cannot be judged without it.
 #[test]
 fn a_hidden_page_is_noticed() {

@@ -52,8 +52,8 @@ pub const MAX_TRIAL_WINDOW: u32 = 7 * DAY;
 pub const TRIAL_LEDGERS_PER_MILLION_STEPS: u32 = 10;
 /// Shortest `contest_window`, on top of the reveal delay: two minutes. Real pacts should allow days.
 pub const MIN_CONTEST_WINDOW: u32 = 24;
-/// Ledgers left to settle a long claim before the claims that come after it stop waiting: an hour.
-pub const SETTLE_GRACE: u32 = 720;
+/// Ledgers left to settle a long claim before a winner who comes after it stops waiting.
+pub const SETTLE_GRACE: u32 = DAY;
 /// Longest list of a long claim, in slices of both runs.
 pub const MAX_SLICES: u32 = 16_384;
 /// Fingerprints per storage entry, and per call of `long_list`: 32 KB.

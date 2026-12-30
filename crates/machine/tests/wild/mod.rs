@@ -101,6 +101,8 @@ fn random_instruction(random: &mut Random, at: i32, count: i32) -> u32 {
         },
         _ => match random.below(8) {
             0 => random.next() as u32,
+            // `fence`, which has nothing to do, and `fence.i`, which this processor does not have.
+            1 => random.next() as u32 & 0xffff_8f80 | (random.below(2) as u32) << 12 | 0x0f,
             _ => near << 20 | 0x13 | 11 << 7,
         },
     }

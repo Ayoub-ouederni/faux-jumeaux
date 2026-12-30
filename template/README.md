@@ -45,7 +45,7 @@ node fj.mjs claim PACT "90"
 The contract runs both programs on `90`, sees 90 seconds on one side and 0 on the other, and pays 50 XLM
 to the account called `hunter`. Try `"2h"` first if you want to see a refusal.
 
-You can also drop the two `.fj` files on the page: `node demo.mjs`, fourth tab.
+You can also drop the two `.fj` files on the page: `node demo.mjs`, last tab.
 
 ## Now with your own code
 
@@ -67,8 +67,8 @@ int main(void) {
   is not compared.
 - **Say what does not count** with `fj_out_of_scope`. Only the original has this right. Both sides read the
   adapter before they sign, so an exception cannot be added later.
-- **A full memory is never a difference.** The machine has 16 MB. When they are used up, `malloc` stops the
-  program with "no verdict" instead of returning a null pointer.
+- **A full memory is not a difference**, unless the pact has the memory clause. The machine has 16 MB. When they are
+  used up, `malloc` stops the program with "no verdict" instead of returning a null pointer.
 - **Several files and folders**: `node fj.mjs build adapter.c lib/a.c lib/b.c -I lib/include -D NDEBUG -o a.fj`.
 - **Another language** works if it can produce a static library for `riscv32im` with a C interface. The Rust
   port of giflib is built this way: see [`programs/build.mjs`](../programs/build.mjs).

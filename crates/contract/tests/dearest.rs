@@ -128,8 +128,7 @@ fn kinds() -> Vec<(&'static str, u32)> {
 }
 
 /// Visits pages as far from each other as possible, then goes through `length` instructions made of `body`,
-/// until
-/// about `total` steps, a call counting for twenty.
+/// until about `total` steps, a call counting for twenty.
 fn dear(total: u32, prologue: &[u32], body: &[u32], length: usize) -> Vec<u8> {
     let (step, left) = (28, 29);
     let mut code = vec![lui(step, 168 << 10)];
@@ -176,11 +175,20 @@ fn the_dearest_slices_fit_in_a_transaction() {
     let write = [&calls(call::WRITE, 1_500)[..], &[ECALL]].concat();
     programs.push(("long writes".into(), dear(two_slices, &write, &[kind("sh"), kind("sw")], LONGEST)));
     programs.push(("empty writes".into(), dear(two_slices, &calls(call::WRITE, 0), &[ECALL], LONGEST)));
+    let made = programs.clone();
     let costs = costs(1, programs);
     for (name, cost) in &costs {
         println!("{name}: {} steps, {:.1} M instructions, {} bytes", cost.steps, cost.instructions as f64 / 1e6, cost.proof);
     }
     assert!(costs.iter().all(|(_, cost)| cost.instructions < MOST && cost.proof < MOST_BYTES), "too dear");
+
+    // The dearest of all is replayed on the test network too, by tools/evidence.mjs.
+    let (_, dearest) = made.iter().find(|(name, _)| *name == costs[0].0).unwrap();
+    let kept = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tests/dearest.fj");
+    if std::env::var_os("FJ_UPDATE").is_some() {
+        std::fs::write(kept, dearest).unwrap();
+    }
+    assert!(std::fs::read(kept).is_ok_and(|file| file == *dearest), "another slice is the dearest: run this with FJ_UPDATE=1");
 }
 
 /// Finds the dearest pair of instructions. The machine keeps going fast through instructions of one kind,

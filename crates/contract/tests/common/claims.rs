@@ -1,7 +1,7 @@
 //! What a hunter and a challenger work out at home about a long run.
 
-use super::{World, DELAY};
-use faux_jumeaux::{Error, LongStage, RECORDS_PER_ENTRY, REVEAL_GRACE};
+use super::World;
+use faux_jumeaux::{Error, LongStage, Terms, RECORDS_PER_ENTRY, REVEAL_GRACE};
 use faux_jumeaux_machine::slice::{Before, Ending, Hash, Sha256, Tracer, MAX_PROOF};
 use faux_jumeaux_machine::{Image, Stop, HEADER_LEN};
 use sha2::Digest;
@@ -65,13 +65,14 @@ pub struct Case {
 
 impl Case {
     pub fn new(world: World, original: Vec<u8>, rewrite: Vec<u8>, input: &[u8]) -> Self {
-        Self::with_clause(0, world, original, rewrite, input)
+        Self::with(world, original, rewrite, input, |_| ())
     }
 
-    /// The same, in a pact with a memory clause.
-    pub fn with_clause(factor: u32, world: World, original: Vec<u8>, rewrite: Vec<u8>, input: &[u8]) -> Self {
+    /// The same, in a pact with other terms.
+    pub fn with(world: World, original: Vec<u8>, rewrite: Vec<u8>, input: &[u8], change: impl Fn(&mut Terms)) -> Self {
         let mut terms = world.terms(&original, &rewrite);
-        (terms.bond, terms.contest_window, terms.memory_factor) = (BOND, CONTEST, factor);
+        (terms.bond, terms.contest_window) = (BOND, CONTEST);
+        change(&mut terms);
         let pact = world.propose(&terms);
         world.contract.accept(&pact);
         world.give(&world.hunter, BOND);
@@ -82,12 +83,20 @@ impl Case {
         [0, 1].map(|side| run(&self.files[side], &self.input, usize::MAX))
     }
 
+    pub fn terms(&self) -> Terms {
+        self.world.contract.pact(&self.pact).terms
+    }
+
     pub fn open(&self, slices: [usize; 2]) -> u32 {
-        let World { contract, hunter, .. } = &self.world;
+        self.open_as(&self.world.hunter, slices)
+    }
+
+    fn open_as(&self, hunter: &Address, slices: [usize; 2]) -> u32 {
         self.world.commit(self.pact, hunter, &self.input);
-        self.world.wait(DELAY);
-        let input = self.world.bytes(&self.input);
-        contract.long_open(&self.pact, hunter, &self.world.salt(), &input, &(slices[0] as u32), &(slices[1] as u32))
+        self.world.wait(self.terms().reveal_delay);
+        let (salt, input) = (self.world.salt(), self.world.bytes(&self.input));
+        let [original, rewrite] = slices.map(|count| count as u32);
+        self.world.contract.long_open(&self.pact, hunter, &salt, &input, &original, &rewrite)
     }
 
     pub fn send_list(&self, claim: u32, [original, rewrite]: &[Run; 2]) {
@@ -99,7 +108,11 @@ impl Case {
 
     /// Makes a long claim out of these runs, true or not, up to the start of the contests.
     pub fn claim(&self, runs: &[Run; 2]) -> u32 {
-        let claim = self.open([runs[0].list.len(), runs[1].list.len()]);
+        self.claim_as(&self.world.hunter, runs)
+    }
+
+    pub fn claim_as(&self, hunter: &Address, runs: &[Run; 2]) -> u32 {
+        let claim = self.open_as(hunter, [runs[0].list.len(), runs[1].list.len()]);
         self.send_list(claim, runs);
         let [original, rewrite] = [0, 1].map(|side| self.world.bytes(&runs[side].ending.to_bytes()));
         self.world.contract.long_answer(&self.pact, &claim, &original, &rewrite);
@@ -124,7 +137,7 @@ impl Case {
         // Another salt each time, so that the same thing can be announced twice.
         let salt = BytesN::from_array(&self.world.env, &[self.world.env.ledger().sequence() as u8; 32]);
         self.announce(claim, who, slice, &salt);
-        self.world.wait(DELAY);
+        self.world.wait(self.terms().reveal_delay);
         let proof = self.world.bytes(proof);
         match self.world.contract.try_contest(&self.pact, &claim, who, &salt, &slice, &proof) {
             Ok(result) => Ok(result.unwrap()),
@@ -151,6 +164,7 @@ impl Case {
 
     /// Goes to the first ledger at which nobody can contest any more.
     pub fn wait_for_the_end(&self) {
-        self.world.wait(CONTEST + DELAY + REVEAL_GRACE + 1);
+        let terms = self.terms();
+        self.world.wait(terms.contest_window + terms.reveal_delay + REVEAL_GRACE + 1);
     }
 }

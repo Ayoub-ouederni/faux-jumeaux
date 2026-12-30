@@ -55,11 +55,18 @@ jobs:
         run: node tests/sail.mjs
 
   javascript:
-    name: JavaScript
+    name: JavaScript (Node ${{ matrix.node }})
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    strategy:
+      matrix:
+        # The oldest we promise, and the current one.
+        node: [20, 24]
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
       - run: npm test
       - name: The bundled Stellar SDK is what npm gives
         run: npm ci && npm run vendor && git diff --exit-code js/vendor

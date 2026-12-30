@@ -109,7 +109,7 @@ console.log('\nTransactions of deployments/evidence.json');
 const { transactions } = json('deployments/evidence.json');
 /** Refusals that cancel the transaction. Everything else is recorded by a transaction that succeeds. */
 const REFUSALS = new Set(['NoSuchCommitment', 'RevealTooEarly', 'AlreadyPaid', 'TooEarlyToRelease', 'PactAlreadyAccepted']);
-const byHash = new Map(Object.entries(programs).map(([name, hash]) => [hash, program(name)]));
+const byHash = new Map([...Object.keys(programs).map(program), read('tests/dearest.fj')].map((file) => [nameOf(file), file]));
 const past = await Promise.all(transactions.map(async ({ tx }) => {
   const call = await chain.past(tx);
   if (!call?.successful) return call;
@@ -117,7 +117,7 @@ const past = await Promise.all(transactions.map(async ({ tx }) => {
     const [original, rewrite, input, maxSteps, memoryFactor] = call.args;
     return { ...call, original: hex(original), rewrite: hex(rewrite), input, maxSteps, memoryFactor };
   }
-  if (['reveal', 'long_answer', 'contest', 'long_settle'].includes(call.method)) {
+  if (['reveal', 'long_answer', 'contest', 'long_settle', 'settle'].includes(call.method)) {
     const { original, rewrite, max_steps: maxSteps, memory_factor: memoryFactor, bond, amount, author } = await contract.pact(me, call.args[0]);
     return { ...call, original, rewrite, input: call.args[3], maxSteps, memoryFactor, bond, amount, author };
   }
@@ -137,14 +137,16 @@ const AGAIN = {
     const ours = bench.longRuns(input, call);
     return bench.judge(input, call).verdict === shows && ours.every(({ ending }, side) => hex(ending) === hex(endings[side]));
   },
-  // The proof is what we would have sent. The bond is only shared if the contract found the slice false.
-  contest({ args: [, , challenger, , slice, proof], ...call }, { shows, input: file }) {
+  // The proof is what we would have sent. The bond is only shared if the contract found the slice false. If the
+  // challenger waited behind this claim, both halves are theirs.
+  contest({ args: [, , challenger, , slice, proof], ...call }, { shows, input: file, waited }) {
     const input = read(`tests/inputs/${file}`);
     const first = bench.longRuns(input, call)[0].records.length;
     const run = bench.trace(slice < first ? 0 : 1, input);
     for (let i = slice < first ? 0 : first; i < slice; i++) run.next();
     return hex(run.prove()) === hex(proof)
-      && paid(call, shows === 'FalseSlice' ? { [challenger]: call.bond / 2n, [call.author]: call.bond / 2n } : { [challenger]: 0n });
+      && paid(call, shows !== 'FalseSlice' ? { [challenger]: 0n } : waited ? { [challenger]: call.bond }
+        : { [challenger]: call.bond / 2n, [call.author]: call.bond / 2n });
   },
 };
 transactions.forEach((entry, i) => {
@@ -153,7 +155,7 @@ transactions.forEach((entry, i) => {
   const again = call.original && AGAIN[call.method];
   if (again) bench.load(byHash.get(call.original), byHash.get(call.rewrite));
   const good = call.contract === address && call.successful === !REFUSALS.has(shows) && (!again || again(call, entry))
-    && (call.method !== 'long_settle' || call.payments.reduce((sum, { amount }) => sum + amount, 0n) === call.bond + call.amount);
+    && (!/settle/.test(call.method) || call.payments.reduce((sum, { amount }) => sum + amount, 0n) === call.amount + (call.method === 'settle' ? 0n : call.bond));
   check(good, `${shows}: ${what}${again ? ' (judged again here)' : ''}\n         ${TESTNET.explorer}/tx/${tx}`);
 });
 check(CHEATS.every(({ title }) => transactions.some(({ what }) => what.endsWith(title))), `all ${CHEATS.length} cheats are there`);

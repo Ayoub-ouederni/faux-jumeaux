@@ -28,7 +28,7 @@ const HELP = `
     accept PACT                               the author agrees to the two programs
     claim PACT INPUT                          show an input that separates them, and be paid
     show PACT                                 where a pact stands
-    settle PACT [LONG-CLAIM]                  pay a winner who had to wait: for earlier trials, or
+    settle PACT [LONG-CLAIM]                  pay a winner who had to wait: for earlier claims, or
                                               until nobody can contest a long claim any more
     contest PACT LONG-CLAIM                   check a long claim here, and take the bond if it lies
     watch [PACT…] [--minutes 60]              guard these pacts, or all of them: look for differences and

@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node demo.mjs",
     "check": "node check.mjs",
-    "test": "node --test 'tests/*.test.mjs'",
+    "test": "node --test tests/*.test.mjs",
     "test:native": "node tests/native.mjs",
     "build": "node tools/build.mjs",
     "test:page": "node --test tests/page.mjs",

@@ -191,7 +191,7 @@ impl Reference {
                     _ => return Err(Stop::BadInstruction),
                 })
             }
-            0b0001111 => {}
+            0b0001111 if f3 == 0 => {}
             0b1110011 if w == 0x73 => self.system_call()?,
             _ => return Err(Stop::BadInstruction),
         }

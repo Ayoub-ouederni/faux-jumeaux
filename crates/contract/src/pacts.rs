@@ -154,7 +154,7 @@ pub fn pay_hunter(env: &Env, id: u64, mut pact: Pact, hunter: &Address) {
 pub fn release(env: &Env, id: u64) -> Result<(), Error> {
     let mut pact = load_open(env, id)?;
     let now = env.ledger().sequence();
-    if now <= reveal_until(&pact) || pact.trials.running_until(now) != 0 {
+    if now <= reveal_until(&pact) || pact.trials.running_until(now) != 0 || pact.trials.answered != 0 {
         return Err(Error::TooEarlyToRelease);
     }
     pact.status = Status::Released;

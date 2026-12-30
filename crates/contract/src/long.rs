@@ -14,13 +14,14 @@
 //!   how the program stopped is part of the fingerprint.
 //! - *A contest that hides something* is refused, and changes nothing: the page it hides has a name.
 //! - *A contest that fails* does not delay the claim, nor shorten the time left for others.
-//! - *Contesting oneself* to save the bond saves half of it. The other half goes to the author of the
-//!   rewrite, who was the one accused.
+//! - *Contesting oneself* to save the bond saves half of it. The other half goes to the one the lie would
+//!   have robbed: the winner who waits behind this claim, or else the author of the rewrite.
 //! - *Copying a contest* does not work: it is announced first, like a claim.
 //! - *Data that disappears* never leads to a payment. The list is kept longer than it can be contested.
 //!
 //! What remains is that somebody has to look. The author of the rewrite has every reason to: it is their
-//! money.
+//! money. So does a hunter who found a difference while an older claim was running, because an author could
+//! lie in that one to take the prize back.
 
 use faux_jumeaux_machine::slice::{
     replay, rule_on_endings, starting_hash, BadProof, Checkpoint, Ending, Hash, Proof, Sha256, Shown,
@@ -201,7 +202,8 @@ pub fn answer(
     let original = ending(&original, claim.original_slices - 1)?;
     let rewrite = ending(&rewrite, claim.slices() - 1)?;
 
-    let terms = pacts::load_unpaid(env, id)?.terms;
+    let mut pact = pacts::load_unpaid(env, id)?;
+    let terms = &pact.terms;
     let verdict = rule_on_endings(&original, &rewrite, terms.max_steps, terms.memory_factor)
         .ok_or(Error::RunNotFinished)?;
     if !verdict.is_difference() {
@@ -225,6 +227,8 @@ pub fn answer(
     let contest_until = env.ledger().sequence() + terms.contest_window;
     claim.stage = LongStage::Answered(report.clone(), contest_until);
     save(env, id, number, &claim);
+    pact.trials.answered += 1;
+    pacts::save(env, id, &pact);
     LongAnswered { pact: id, claim: number, report: report.clone(), contest_until }.publish(env);
     Ok(report)
 }
@@ -245,6 +249,7 @@ fn proof_until(terms: &Terms, contest_until: u32) -> u32 {
 
 pub fn announce_contest(env: &Env, id: u64, number: u32, commitment: BytesN<32>) -> Result<(), Error> {
     let (_, _, contest_until) = load_answered(env, id, number)?;
+    let terms = pacts::load(env, id)?.terms;
     let now = env.ledger().sequence();
     if now > contest_until {
         return Err(Error::ContestTooLate);
@@ -255,7 +260,8 @@ pub fn announce_contest(env: &Env, id: u64, number: u32, commitment: BytesN<32>)
         return Err(Error::AlreadyCommitted);
     }
     storage.set(&key, &now);
-    storage.extend_ttl(&key, COMMITMENT_LIFE, COMMITMENT_LIFE);
+    let life = terms.reveal_delay + COMMITMENT_LIFE;
+    storage.extend_ttl(&key, life, life);
     Ok(())
 }
 
@@ -304,11 +310,15 @@ pub fn contest(
     if was_false {
         claim.stage = LongStage::Refuted(slice);
         save(env, id, number, &claim);
-        pact.trials.close(now, claim.expires);
+        pact.trials.close_answered(now, claim.expires);
         pacts::save(env, id, &pact);
         let Terms { token, author, bond, .. } = &pact.terms;
+        let robbed = match &pact.status {
+            Status::Found(winner) => &winner.hunter,
+            _ => author,
+        };
         pacts::pay(env, id, token, &challenger, bond / 2);
-        pacts::pay(env, id, token, author, bond - bond / 2);
+        pacts::pay(env, id, token, robbed, bond - bond / 2);
     }
     Ok(was_false)
 }
@@ -401,7 +411,7 @@ pub fn settle(env: &Env, id: u64, number: u32) -> Result<(), Error> {
     }
     claim.stage = LongStage::Upheld(report.clone());
     save(env, id, number, &claim);
-    pact.trials.close(now, claim.expires);
+    pact.trials.close_answered(now, claim.expires);
     pacts::save(env, id, &pact);
     pacts::pay(env, id, &pact.terms.token, &claim.hunter, pact.terms.bond);
     let is_first = match &pact.status {

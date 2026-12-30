@@ -17,6 +17,7 @@ const TURN = 20_000;
 
 const count = (number) => number.toLocaleString('en-US');
 const many = (number, thing) => `${count(number)} ${thing}${number === 1 ? '' : 's'}`;
+const longName = (id, claim) => `long claim ${claim} on pact ${id}`;
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 export async function watch(words, options) {
@@ -173,12 +174,12 @@ class Guard {
     tell(`pact ${id}: a difference after ${many(hunter.tries, 'input')}, on ${describe(input)}`);
     const { report, claim } = await submit(this.#contract, this.#me, id, terms, bench, input);
     tell(`pact ${id}: ${report.verdict}${claim ? ', to be paid if nobody proves it false' : ''}`);
-    if (report.difference) await collect(this.#contract, this.#me, id, claim);
+    if (report.difference) await collect(this.#contract, this.#me, id, claim, (earlier) => this.#first(longName(id, earlier)));
   }
 
   /** Runs what somebody else says in a long claim, and contests it if it is false. */
   check(id, claim) {
-    const name = `long claim ${claim} on pact ${id}`;
+    const name = longName(id, claim);
     if (!this.#first(name)) return;
     this.#beside(name, async () => {
       const me = this.#me.publicKey();

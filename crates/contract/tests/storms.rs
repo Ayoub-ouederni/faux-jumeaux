@@ -11,7 +11,7 @@ mod machine_common;
 use std::collections::BTreeMap;
 
 use common::{asm::*, claims::*, echo_with, World, AMOUNT};
-use faux_jumeaux::{Error, LongStage, Stage, Status, Terms, RECORDS_PER_ENTRY};
+use faux_jumeaux::{Error, LongStage, Stage, Status, Terms, DAY, RECORDS_PER_ENTRY};
 use faux_jumeaux_machine::Stop;
 use machine_common::{rounds, Random};
 use soroban_sdk::testutils::{Address as _, Ledger as _};
@@ -142,7 +142,7 @@ impl Storm {
         terms.hunter_share = self.odd(share);
         let window = 1 + self.random.below(900) as u32;
         terms.claim_window = self.odd(window);
-        let delay = 1 + self.random.below(4) as u32;
+        let delay = if self.random.below(12) == 0 { DAY } else { 1 + self.random.below(4) as u32 };
         terms.reveal_delay = self.odd(delay);
         let window = 160 + self.random.below(500) as u32;
         terms.trial_window = self.odd(window);
@@ -150,7 +150,7 @@ impl Storm {
         terms.memory_factor = self.odd(0);
         if self.random.below(4) != 0 {
             terms.bond = *self.random.pick(&[2, 3, 1_001, AMOUNT, AMOUNT, 1, -5, i128::MAX]);
-            let window = 28 + self.random.below(300) as u32;
+            let window = delay + 24 + self.random.below(300) as u32;
             terms.contest_window = self.odd(window);
         }
         // More than anybody has: the token itself refuses, and that is not a refusal of ours.
@@ -330,7 +330,7 @@ impl Storm {
         if call!(self, "contest_commit", self.world.contract.try_contest_commit(&id, &number, &commitment)).is_ok() {
             self.pacts[pact].contests.push((claim as u32, who, slice));
             if self.random.below(3) != 0 {
-                self.world.wait(self.pacts[pact].terms.reveal_delay.min(4));
+                self.world.wait(self.pacts[pact].terms.reveal_delay);
                 self.contest(pact);
             }
         }
@@ -410,7 +410,7 @@ impl Storm {
                 if call!(self, "commit", self.world.contract.try_commit(&id, &commitment)).is_ok() {
                     self.pacts[pact].commitments.push(sealed);
                 }
-                self.world.wait(self.pacts[pact].terms.reveal_delay.min(4));
+                self.world.wait(self.pacts[pact].terms.reveal_delay);
             }
             (8, _) => self.claim_in_one_go(pact),
             (9, _) => self.open_trial(pact),
@@ -445,11 +445,13 @@ impl Storm {
             if matches!(pact.status, Status::Proposed | Status::Open | Status::Found(_)) {
                 owed += known.terms.amount;
             }
+            let mut answered = 0;
             for claim in &known.claims {
                 let stage = contract.long_claim(&known.id, &claim.number).stage;
                 if matches!(stage, LongStage::Listing | LongStage::Answered(..)) {
                     owed += known.terms.bond;
                 }
+                answered += matches!(stage, LongStage::Answered(..)) as u32;
                 assert!(claim.lie.is_some() || !matches!(stage, LongStage::Refuted(_)));
                 // Only a lie nobody contested can take the money of a true twin.
                 let lied = |claim: &Claimed| {
@@ -459,6 +461,8 @@ impl Storm {
                     assert!(known.claims.iter().any(lied));
                 }
             }
+            assert_eq!(pact.trials.answered, answered);
+            assert!(answered == 0 || pact.status != Status::Released, "the author was paid before a claim was settled");
             if known.rewrite == 0 && known.claims.is_empty() {
                 assert!(!matches!(pact.status, Status::Paid | Status::Found(_)));
             }
@@ -470,7 +474,7 @@ impl Storm {
 
     /// Time passes, and everybody asks for what is theirs.
     fn calm(&mut self) {
-        self.world.wait(6_000);
+        self.world.wait(4 * DAY);
         for pact in 0..self.pacts.len() {
             let id = self.pacts[pact].id;
             ignore(call!(self, "cancel", self.world.contract.try_cancel(&id)));

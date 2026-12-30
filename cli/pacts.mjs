@@ -112,7 +112,8 @@ export async function claim([pact, word], options) {
     console.log('  Nothing is paid for this input.\n');
     return;
   }
-  if (claim) console.log(`  You may stop here, and collect later:  node fj.mjs settle ${id} ${claim}\n`);
+  if (claim) console.log(`  You may stop here, and collect once the contests are over:  node fj.mjs settle ${id} ${claim}
+  Do it within a day of their end: after that, a claim that came later no longer waits for yours.\n`);
   await collect(contract, hunter, id, claim);
   console.log(`  Balance: ${units(before)} before, ${units(await chain.balance(terms.token, hunter.publicKey()))} after.\n`);
 }
@@ -142,21 +143,28 @@ export async function submit(contract, hunter, id, terms, bench, input) {
   return { report, claim };
 }
 
-/** Waits for the money of a claim that has shown a difference, if it is not paid at once. */
-export async function collect(contract, payer, id, claim) {
-  if (claim) await settleLong(contract, payer, id, claim);
-  if ((await contract.pact(payer.publicKey(), id)).status === 'Found') await settlePact(contract, payer, id);
+/**
+ * Waits for the money of a claim that has shown a difference, if it is not paid at once. `isNew` says whether an
+ * earlier long claim still has to be checked.
+ */
+export async function collect(contract, payer, id, claim, isNew) {
+  const me = payer.publicKey();
+  const pact = await contract.pact(me, id);
+  const earlier = new Earlier(contract, payer, id, pact, claim ?? pact.winner?.turn, isNew);
+  if (claim) await settleLong(contract, payer, id, claim, pact, earlier);
+  if ((await contract.pact(me, id)).status === 'Found') await settlePact(contract, payer, id, earlier);
 }
 
-async function settleLong(contract, payer, id, claim) {
-  const me = payer.publicKey();
-  const [pact, long] = [await contract.pact(me, id), await contract.longClaim(me, id, claim)];
+async function settleLong(contract, payer, id, claim, pact, earlier) {
+  const long = await contract.longClaim(payer.publicKey(), id, claim);
   need(long.stage === 'Answered' || long.stage === 'Upheld', `This long claim cannot be settled: ${long.stage}.`);
   if (long.stage === 'Answered') {
     const end = FauxJumeaux.contestsEnd(long, pact);
     const left = end + 1 - (await chain.ledger());
     if (left > 0) console.log(`  Contests end in about ${span(left)}. Waiting.`);
-    await chain.waitForLedger(end + 1);
+    for (let now = await chain.ledger(); now <= end; now = await chain.waitForLedger(Math.min(now + 3, end + 1))) {
+      await earlier.check();
+    }
     tell(`long claim ${claim} stands, and its bond is given back`, await contract.settleLong(payer, id, claim));
   }
 }
@@ -187,24 +195,73 @@ export async function verify(contract, challenger, id, claim, terms, { slices },
   return wasFalse;
 }
 
-/** Earlier trials go first, and so do contests. This waits for them. */
+/** Earlier claims go first, and so do contests. This waits for them. */
 export async function settle([pact, long], options) {
   const id = readPact(pact);
   const contract = contractFor(options);
   const payer = await account(options.as ?? 'hunter', chain);
-  await (long === undefined ? settlePact(contract, payer, id) : collect(contract, payer, id, readLongClaim(long)));
+  if (long === undefined) {
+    const { status } = await contract.pact(payer.publicKey(), id);
+    need(status === 'Found', `Nobody waits for the money of this pact: ${status}.`);
+  }
+  await collect(contract, payer, id, long === undefined ? undefined : readLongClaim(long));
 }
 
-async function settlePact(contract, payer, id) {
-  for (let told = false; ; told = true) {
+async function settlePact(contract, payer, id, earlier) {
+  for (let waited = false; ; waited = true) {
     try {
       tell(`pact ${id} settled, the winner is paid`, await contract.settle(payer, id));
       return;
     } catch (error) {
+      if (waited && error.reason === 'AlreadyPaid') {
+        console.log('  An earlier claim was true as well, and was paid first.');
+        return;
+      }
       if (error.reason !== 'TooEarlyToSettle') throw error;
-      if (!told) console.log('  An earlier trial may still win. Waiting for it to end.');
-      await chain.waitForLedger((await chain.ledger()) + 3);
     }
+    if (!waited) console.log('  An earlier claim may still win. Waiting for it to end.');
+    await earlier.check();
+    await chain.waitForLedger((await chain.ledger()) + 3);
+  }
+}
+
+/**
+ * The long claims that come before one of ours. None of them must win with a lie: the author of the rewrite could make
+ * one from another account, to take the prize back.
+ */
+class Earlier {
+  #numbers;
+  #look;
+
+  /** `isNew` says whether a claim still has to be checked: somebody else may be at it already. */
+  constructor(contract, payer, id, terms, turn = 1, isNew = () => true) {
+    this.#numbers = new Set(Array.from({ length: turn - 1 }, (_, i) => i + 1));
+    this.#look = (number) => this.#isDone(contract, payer, id, terms, number, isNew);
+  }
+
+  /** Looks at those that may have changed since the last time. */
+  async check() {
+    for (const number of this.#numbers) if (await this.#look(number)) this.#numbers.delete(number);
+  }
+
+  /** Says whether there is nothing more to do about this claim than to wait. */
+  async #isDone(contract, payer, id, terms, number, isNew) {
+    const me = payer.publicKey();
+    try {
+      const long = await contract.longClaim(me, id, number);
+      const now = await chain.ledger();
+      if (long.stage === 'Listing') {
+        if (now <= long.listUntil) return false;
+        tell(`long claim ${number} was never completed: it no longer counts`, await contract.withdrawLong(payer, id, number));
+      } else if (long.stage === 'Answered' && now <= long.contestUntil && long.hunter !== me && isNew(number)) {
+        await verify(contract, payer, id, number, terms, long, await benchFor(contract, terms));
+      }
+    } catch (error) {
+      if (!error.reason) throw error;
+      // Either this number is the one of a trial, or somebody else was faster.
+      if (error.reason !== 'LongClaimNotFound') tell(`long claim ${number}: ${error.message}`);
+    }
+    return true;
   }
 }
 
