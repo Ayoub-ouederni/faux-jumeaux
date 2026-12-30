@@ -235,7 +235,7 @@ export class FilmPage {
       });
       $('.lie-result', this.#root).replaceChildren(
         el('p', { class: `stamp ${wasFalse ? 'stamp-paid' : 'stamp-refused'}` }, wasFalse ? `Caught: ${BOND / ONE / 2n} XLM for you` : 'This one was true'),
-        el('p', {}, `The contract ran this slice alone, in ${millions(cost.instructions)} network instructions, and found your fingerprint. The liar loses the ${BOND / ONE} XLM: half for you, half for the author of the rewrite. `,
+        el('p', {}, `The contract ran this slice alone, in ${millions(cost.instructions)} network instructions, and found your fingerprint. The liar loses the ${BOND / ONE} XLM: half for you, half for whoever gets the money of this pact. `,
           el('a', { href: `${TESTNET.explorer}/tx/${hash}`, target: '_blank', rel: 'noopener' }, 'See the transaction')),
       );
       this.#caught = undefined;

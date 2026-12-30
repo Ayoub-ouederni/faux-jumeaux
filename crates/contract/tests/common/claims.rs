@@ -119,7 +119,8 @@ impl Case {
         claim
     }
 
-    pub fn announce(&self, claim: u32, challenger: &Address, slice: u32, salt: &BytesN<32>) {
+    /// Announces a contest that will show this proof.
+    pub fn announce(&self, claim: u32, challenger: &Address, slice: u32, salt: &BytesN<32>, proof: &[u8]) {
         let env = &self.world.env;
         let mut preimage = self.world.bytes(b"faux-jumeaux/contest/1");
         preimage.append(&self.world.contract.address.clone().to_xdr(env));
@@ -128,6 +129,7 @@ impl Case {
         preimage.append(&challenger.clone().to_xdr(env));
         preimage.extend_from_array(&salt.to_array());
         preimage.extend_from_array(&slice.to_be_bytes());
+        preimage.extend_from_array(&Sha.sha256(proof));
         let commitment: BytesN<32> = env.crypto().sha256(&preimage).into();
         self.world.contract.contest_commit(&self.pact, &claim, &commitment);
     }
@@ -136,7 +138,7 @@ impl Case {
     pub fn contest_with(&self, claim: u32, who: &Address, slice: u32, proof: &[u8]) -> Result<bool, Error> {
         // Another salt each time, so that the same thing can be announced twice.
         let salt = BytesN::from_array(&self.world.env, &[self.world.env.ledger().sequence() as u8; 32]);
-        self.announce(claim, who, slice, &salt);
+        self.announce(claim, who, slice, &salt, proof);
         self.world.wait(self.terms().reveal_delay);
         let proof = self.world.bytes(proof);
         match self.world.contract.try_contest(&self.pact, &claim, who, &salt, &slice, &proof) {

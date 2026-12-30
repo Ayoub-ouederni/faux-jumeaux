@@ -71,7 +71,7 @@ export class LineupPage {
       face, el('b', { class: 'suspect-name' }, name), el('span', { class: 'suspect-note' }, note), said, caught);
     const card = el('li', {}, button, proof && el('a', {
       class: 'proof', href: `${TESTNET.explorer}/tx/${proof.tx}`, target: '_blank', rel: 'noopener',
-      'aria-label': `Number ${i + 1}, ${full}: see the transaction that paid for a difference`,
+      'aria-label': `Number ${i + 1}, ${full}. See the transaction that paid for a difference`,
     }, 'paid on the ledger'));
     return { card, button, said, caught, find: undefined };
   }
@@ -117,11 +117,11 @@ export class LineupPage {
     this.#cards.forEach(({ button }, i) => button.setAttribute('aria-pressed', i === this.#chosen));
     this.#world.coupon.fill({
       pair: { original: this.#files[original], rewrite: this.#files[program], about: `cJSON 1.7.19 against its rewrite in Rust: ${full}` },
-      input, verdict, difference, large, against: `Number ${this.#chosen + 1}, ${full}`, text: visible(this.#text),
+      input, verdict, difference, large, against: `Number ${this.#chosen + 1}: ${full}`, text: visible(this.#text),
     });
   }
 
-  /** A click on a suspect: back to the text that gave them away, if there is one. */
+  /** A click on a suspect: back to the text that separates them from the original, if there is one. */
   #choose(i) {
     this.#chosen = i;
     const { find } = this.#cards[i];
@@ -158,20 +158,20 @@ export class LineupPage {
           left--;
         });
       }
-      this.#say(`${count(hunt.texts)} texts read out. ${SUSPECTS.length - left} of ${SUSPECTS.length} have given themselves away.`);
+      this.#say(`${count(hunt.texts)} texts read out. ${SUSPECTS.length - left} of ${SUSPECTS.length} have answered something else.`);
       await wait(calm() ? 0 : 130);
     }
     if (this.#hunt !== hunt) return;
     this.#callBack();
     this.#read(this.#cards.find(({ find }) => find !== undefined)?.find ?? this.#text);
     this.#say(left ? `${count(hunt.texts)} texts read out, and ${left} still hold.`
-      : `${count(hunt.texts)} texts at random were enough: all ten have given themselves away. Choose one, and claim.`);
+      : `${count(hunt.texts)} texts at random were enough: all ten have answered something else. Choose one, and claim.`);
   }
 
   /** Notes on a card the text that separates its suspect from the original. */
   #mark(card, find) {
     card.find = find;
-    card.caught.replaceChildren(...(find === undefined ? [] : ['given away by ', el('code', {}, visible(find))]));
+    card.caught.replaceChildren(...(find === undefined ? [] : ['differs on ', el('code', {}, visible(find))]));
   }
 
   #callBack(news) {

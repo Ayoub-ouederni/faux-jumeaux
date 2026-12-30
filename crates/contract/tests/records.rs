@@ -149,7 +149,7 @@ fn a_long_claim_tells_what_a_watchman_needs() {
     // The echo takes one slice.
     let case = Case::new(World::new(), echo(), wrong_on_42(), &[42]);
     let (world, pact) = (&case.world, case.pact);
-    let World { contract, client, author, hunter, env, .. } = world;
+    let World { contract, client, hunter, env, .. } = world;
     let runs = case.runs();
 
     let claim = case.open([1, 1]);
@@ -185,7 +185,6 @@ fn a_long_claim_tells_what_a_watchman_needs() {
     told!(world;
         replayed(false_claim, true),
         paid(world, pact, &doubter, half),
-        paid(world, pact, author, half),
     );
 
     case.wait_for_the_end();
@@ -193,7 +192,7 @@ fn a_long_claim_tells_what_a_watchman_needs() {
     told!(world;
         paid(world, pact, hunter, BOND),
         ClaimRuled { pact, hunter: hunter.clone(), report },
-        paid(world, pact, hunter, REWARD),
+        paid(world, pact, hunter, REWARD + half),
         paid(world, pact, client, AMOUNT - REWARD),
     );
 }

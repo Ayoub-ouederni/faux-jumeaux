@@ -173,15 +173,16 @@ impl FauxJumeaux {
         long::answer(&env, pact, claim, original, rewrite)
     }
 
-    /// Announces that a slice of a long claim is false, without saying which.
+    /// Announces that a slice of a long claim is false, without saying which. The commitment covers the
+    /// proof, so that nobody can copy it.
     pub fn contest_commit(env: Env, pact: u64, claim: u32, commitment: BytesN<32>) -> Result<(), Error> {
         long::announce_contest(&env, pact, claim, commitment)
     }
 
     /// Replays one slice of a long claim from the memory pages shown. If the list is false there, the
-    /// claim is over, and half of the bond goes to `challenger`. The other half goes to the hunter who
-    /// waits for the money of this pact or, if there is none, to the author of the rewrite. If the list
-    /// is true, nothing changes. Returns whether it was false.
+    /// claim is over, and half of the bond goes to `challenger`. The other half is added to what this pact
+    /// will pay to a hunter or, if nobody finds a difference, to the author of the rewrite. If the list is
+    /// true, nothing changes. Returns whether it was false.
     pub fn contest(
         env: Env,
         pact: u64,

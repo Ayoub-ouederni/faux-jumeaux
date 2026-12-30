@@ -102,10 +102,11 @@ async function dollars() {
 /** Ten rewrites of cJSON, and a text that separates each one from it. Shared out like the cheats. */
 async function lineup(turn) {
   const { contract, keys: { hunter }, open } = await company();
-  for (const { program, original, full, text } of SUSPECTS.filter((_, i) => i % 3 === turn)) {
+  for (const [i, { program, original, full, text }] of SUSPECTS.entries()) {
+    if (i % 3 !== turn) continue;
     const { id } = await open(original, program, { amount: 10n * ONE, about: `cJSON 1.7.19 against its rewrite in Rust: ${full}` });
     const result = await contract.claim(hunter, id, new TextEncoder().encode(text));
-    note(`Line-up: cJSON and the rewrite by ${full}, on ${text}`, result.report.verdict, result, { program });
+    note(`Line-up: cJSON and its rewrite number ${i + 1} (${full}), on ${text}`, result.report.verdict, result, { program });
   }
 }
 
@@ -215,8 +216,8 @@ async function thief() {
   const find = await command('claim', id, 'tests/inputs/strange-version.gif');
   const ruled = find('the contract has ruled: ');
   note('The thief: a true difference has to wait for an earlier claim', ruled.said, ruled);
-  note('The thief: that claim was a lie; the hunter proves it, and gets the whole bond', 'FalseSlice', find('the contract agrees'), { input, waited: true });
-  note('The thief: the hunter who told the truth gets 50 XLM', 'settle', find('the winner is paid'));
+  note('The thief: that claim was a lie; the hunter proves it, and gets half of the bond', 'FalseSlice', find('the contract agrees'), { input });
+  note('The thief: the hunter who told the truth gets 50 XLM, and the other half of the bond', 'settle', find('the winner is paid'));
 }
 
 const lieSomewhere = (runs) => lieAbout(runs, Math.floor(runs[1].records.length * Math.random()));

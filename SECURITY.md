@@ -14,8 +14,8 @@ changed. After every call:
 - a true claim has never been refuted, and the first false slice of a lie has never survived its replay;
 - the call has answered, or has been refused under a name of [`error.rs`](crates/contract/src/error.rs): no crash.
 
-At the end of each series, time passes, and ordinary calls must empty the contract to the last unit. In 320 series, 41,918
-calls of which 13,061 were accepted, all of this held. `cargo test` plays 40 series, `FJ_ROUNDS=8 cargo test --test
+At the end of each series, time passes, and ordinary calls must empty the contract to the last unit. In 320 series, 42,058
+calls of which 13,147 were accepted, all of this held. `cargo test` plays 40 series, `FJ_ROUNDS=8 cargo test --test
 storms` all 320.
 
 ## The processor: the official model
@@ -42,7 +42,7 @@ place at a time, a `<` into a `<=`, a function that returns 0, and looks whether
 | | Changes that compile | Noticed | No effect |
 |---|---|---|---|
 | Processor, verdicts, slices | 765 | 740 | 25 |
-| Contract | 454 | 446 | 8 |
+| Contract | 459 | 451 | 8 |
 
 "Noticed" is what came out at the end. The first time, more went by. We read each of those: they showed no mistake in the
 contract, but rules that no test protected, such as which of two finders is paid when the first one comes too late. They
@@ -61,12 +61,12 @@ cargo mutants --package faux-jumeaux -- --test records --test long --test pacts 
 
 ## The contract: Scout
 
-[Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 looks for known mistakes in Soroban contracts. It raised 84
+[Scout](https://github.com/CoinFabrik/scout-audit) 0.3.19 looks for known mistakes in Soroban contracts. It raised 87
 alerts. We read each of them, and changed nothing:
 
 | Alert | Times | Why we left it |
 |---|---|---|
-| An addition, a subtraction or a multiplication could overflow | 54 | The contract is built with `overflow-checks`: an overflow cancels the transaction, it never gives a wrong number. And none is within reach: amounts and durations are bounded when the pact is proposed (`check` in `pacts.rs`), sizes when they are received |
+| An addition, a subtraction or a multiplication could overflow | 57 | The contract is built with `overflow-checks`: an overflow cancels the transaction, it never gives a wrong number. And none is within reach: amounts and durations are bounded when the pact is proposed (`check` in `pacts.rs`), sizes when they are received, and what liars lose is money the contract already holds |
 | `extend_ttl` with twice the same number | 7 | Wanted: an entry gets the whole life it needs |
 | A loop without a bound | 1 | It has one: it goes over the output, which has a largest size, by pages |
 | Storage changes without an event | 18 | Scout looks at the outer functions only; the events are in those they call. What publishes nothing on purpose: `keep_alive`, one step of a trial, one piece of a list, the announcement of a contest, and `withdraw`, where the token itself publishes the transfer |
@@ -78,6 +78,14 @@ alerts. We read each of them, and changed nothing:
 [Twelve of them](js/cheats.mjs) can be played from the page, on the real contract. Each is refused under its own name.
 [`dearest.rs`](crates/contract/tests/dearest.rs) looks for the slice that costs the most to replay, because one that did not
 fit in a transaction would make a lie safe.
+
+## A last reading
+
+Tests only look where somebody thought of looking. At the end, an AI model that had taken no part in the work read the
+contract, and tried to rob it. It found no way to the money of a pact, but two weaknesses in long claims: an author could
+lie from a second account and contest the lie themselves, at no cost; and whoever had announced a contest blindly could
+copy the proof of somebody else on its way. Both are closed, and each attack is now a test in
+[`long.rs`](crates/contract/tests/long.rs).
 
 ## What this does not say
 

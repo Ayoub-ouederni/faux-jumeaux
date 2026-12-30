@@ -268,12 +268,12 @@ class Earlier {
 export async function show([pact], options) {
   const id = readPact(pact);
   const reader = await account(options.as ?? 'hunter', chain);
-  const { status, winner, trials, ...terms } = await contractFor(options).pact(reader.publicKey(), id);
+  const { status, winner, trials, forfeited, ...terms } = await contractFor(options).pact(reader.publicKey(), id);
   const left = terms.claim_until - (await chain.ledger());
   console.log(`
   Pact ${id}: ${terms.about}
     status     ${status}${winner ? ` (${winner.hunter})` : ''}
-    money      ${units(terms.amount)} of ${terms.token === XLM ? 'XLM' : terms.token}, ${terms.hunter_share / 100} % for the hunter
+    money      ${units(terms.amount)} of ${terms.token === XLM ? 'XLM' : terms.token}, ${terms.hunter_share / 100} % for the hunter${forfeited ? `, and ${units(forfeited)} left by liars for whoever is paid` : ''}
     client     ${terms.client}
     author     ${terms.author}
     original   ${terms.original}

@@ -63,6 +63,9 @@ pub struct Pact {
     pub claim_until: u32,
     pub status: Status,
     pub trials: Trials,
+    /// What liars lost, on top of what their challengers got. It goes with the money of the pact: to the
+    /// hunter who finds a difference or, if nobody does, to the author.
+    pub forfeited: i128,
 }
 
 /// The trials and the long claims of a pact. Numbered from 1, in the order they were opened.

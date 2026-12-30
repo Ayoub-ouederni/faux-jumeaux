@@ -5,7 +5,7 @@ const THESIS = 'https://github.com/margra2/cjson-rust-porting';
 
 /** In the order of the thesis they come from. `text` separates each one from the original. */
 export const SUSPECTS = [
-  { program: 'json-manual', name: 'Marco Grassi', note: 'by hand', text: '1e' },
+  { program: 'json-manual', name: 'By hand', note: 'thesis author', text: '1e' },
   { program: 'json-claude', name: 'Claude Opus 4.6', text: '6710828571428571' },
   { program: 'json-codex', name: 'GPT-5.4', text: '"\\u12\\""' },
   { program: 'json-gemini', name: 'Gemini 3 Pro Preview', text: '1e400' },

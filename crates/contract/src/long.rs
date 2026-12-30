@@ -14,14 +14,17 @@
 //!   how the program stopped is part of the fingerprint.
 //! - *A contest that hides something* is refused, and changes nothing: the page it hides has a name.
 //! - *A contest that fails* does not delay the claim, nor shorten the time left for others.
-//! - *Contesting oneself* to save the bond saves half of it. The other half goes to the one the lie would
-//!   have robbed: the winner who waits behind this claim, or else the author of the rewrite.
-//! - *Copying a contest* does not work: it is announced first, like a claim.
+//! - *Contesting oneself* to save the bond saves half of it. The other half stays in the pact, for whoever
+//!   gets its money in the end. An author who lied to take the prize back from a finder leaves it to that
+//!   finder.
+//! - *Copying a contest* does not work: it is announced first, like a claim, and the announcement covers
+//!   the proof. Whoever sees one on its way is too late to announce it.
 //! - *Data that disappears* never leads to a payment. The list is kept longer than it can be contested.
 //!
 //! What remains is that somebody has to look. The author of the rewrite has every reason to: it is their
 //! money. So does a hunter who found a difference while an older claim was running, because an author could
-//! lie in that one to take the prize back.
+//! lie in that one to take the prize back. Looking has to be done in time: once the contests are over, a
+//! lie stands, even if somebody shows a true difference before it is settled.
 
 use faux_jumeaux_machine::slice::{
     replay, rule_on_endings, starting_hash, BadProof, Checkpoint, Ending, Hash, Proof, Sha256, Shown,
@@ -265,9 +268,17 @@ pub fn announce_contest(env: &Env, id: u64, number: u32, commitment: BytesN<32>)
     Ok(())
 }
 
-/// The commitment for a contest: `sha256(domain | contract | pact | claim | challenger | salt | slice)`,
-/// addresses in XDR and numbers big-endian.
-fn commitment(env: &Env, id: u64, number: u32, challenger: &Address, salt: &BytesN<32>, slice: u32) -> BytesN<32> {
+/// The commitment for a contest:
+/// `sha256(domain | contract | pact | claim | challenger | salt | slice | sha256(proof))`, addresses in XDR
+/// and numbers big-endian.
+fn commitment(
+    env: &Env,
+    (id, number): (u64, u32),
+    challenger: &Address,
+    salt: &BytesN<32>,
+    slice: u32,
+    proof: &Bytes,
+) -> BytesN<32> {
     let mut preimage = Bytes::from_slice(env, CONTEST_DOMAIN);
     preimage.append(&env.current_contract_address().to_xdr(env));
     preimage.extend_from_array(&id.to_be_bytes());
@@ -275,6 +286,7 @@ fn commitment(env: &Env, id: u64, number: u32, challenger: &Address, salt: &Byte
     preimage.append(&challenger.to_xdr(env));
     preimage.append(salt.as_ref());
     preimage.extend_from_array(&slice.to_be_bytes());
+    preimage.append(BytesN::from(env.crypto().sha256(proof)).as_ref());
     env.crypto().sha256(&preimage).into()
 }
 
@@ -290,7 +302,7 @@ pub fn contest(
 ) -> Result<bool, Error> {
     let (mut claim, _, contest_until) = load_answered(env, id, number)?;
     let mut pact = pacts::load(env, id)?;
-    let key = Key::Contest(id, number, commitment(env, id, number, &challenger, &salt, slice));
+    let key = Key::Contest(id, number, commitment(env, (id, number), &challenger, &salt, slice, &proof));
     let announced_at: u32 = env.storage().temporary().get(&key).ok_or(Error::NoSuchCommitment)?;
     let now = env.ledger().sequence();
     if now < announced_at + pact.terms.reveal_delay {
@@ -311,14 +323,19 @@ pub fn contest(
         claim.stage = LongStage::Refuted(slice);
         save(env, id, number, &claim);
         pact.trials.close_answered(now, claim.expires);
+        let reward = pact.terms.bond / 2;
+        let rest = pact.terms.bond - reward;
+        let is_paid = pact.status == Status::Paid;
+        if !is_paid {
+            pact.forfeited += rest;
+        }
         pacts::save(env, id, &pact);
-        let Terms { token, author, bond, .. } = &pact.terms;
-        let robbed = match &pact.status {
-            Status::Found(winner) => &winner.hunter,
-            _ => author,
-        };
-        pacts::pay(env, id, token, &challenger, bond / 2);
-        pacts::pay(env, id, token, robbed, bond - bond / 2);
+        let Terms { token, author, .. } = &pact.terms;
+        pacts::pay(env, id, token, &challenger, reward);
+        // Somebody was paid already, before this claim could do any harm: there is nothing to add this to.
+        if is_paid {
+            pacts::pay(env, id, token, author, rest);
+        }
     }
     Ok(was_false)
 }

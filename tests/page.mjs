@@ -100,7 +100,7 @@ describe(`The page, in ${ENGINE}`, { concurrency: 10 }, () => {
     await tab.waitForFunction(() => document.querySelector('#page-lineup .hunt-news').textContent.includes('all ten'), null, { timeout: MINUTES });
     assert.equal(await tab.locator('.caught code').count(), 10);
     await tab.click('.wall li:nth-child(9) button');
-    assert.match(await text('.coupon-against'), /^Number 9, Kimi/);
+    assert.match(await text('.coupon-against'), /^Number 9: Kimi/);
     await shot('2-hunted');
     assert.match(await claim(), /^Paid 50 XLM/);
     await shot('3-paid');

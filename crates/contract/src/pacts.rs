@@ -116,7 +116,7 @@ pub fn propose(env: &Env, id: u64, terms: Terms) -> Result<(), Error> {
     }
     .publish(env);
     let life = longest_life(&terms);
-    save(env, id, &Pact { terms, claim_until: 0, status: Status::Proposed, trials: Trials::NONE });
+    save(env, id, &Pact { terms, claim_until: 0, status: Status::Proposed, trials: Trials::NONE, forfeited: 0 });
     keep_alive(env, id, life)
 }
 
@@ -140,13 +140,13 @@ pub fn cancel(env: &Env, id: u64) -> Result<(), Error> {
     Ok(())
 }
 
-/// A difference was found: the hunter gets the agreed share, the client the rest.
+/// A difference was found: the hunter gets the agreed share and what liars lost, the client the rest.
 pub fn pay_hunter(env: &Env, id: u64, mut pact: Pact, hunter: &Address) {
     pact.status = Status::Paid;
     save(env, id, &pact);
     let Terms { token, client, amount, hunter_share, .. } = &pact.terms;
     let reward = amount * *hunter_share as i128 / BASIS_POINTS as i128;
-    pay(env, id, token, hunter, reward);
+    pay(env, id, token, hunter, reward + pact.forfeited);
     pay(env, id, token, client, amount - reward);
 }
 
@@ -160,7 +160,7 @@ pub fn release(env: &Env, id: u64) -> Result<(), Error> {
     pact.status = Status::Released;
     save(env, id, &pact);
     PactReleased { pact: id }.publish(env);
-    pay(env, id, &pact.terms.token, &pact.terms.author, pact.terms.amount);
+    pay(env, id, &pact.terms.token, &pact.terms.author, pact.terms.amount + pact.forfeited);
     Ok(())
 }
 

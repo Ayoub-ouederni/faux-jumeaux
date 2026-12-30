@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use common::{asm::*, claims::*, echo_with, World, AMOUNT};
 use faux_jumeaux::{Error, LongStage, Stage, Status, Terms, DAY, RECORDS_PER_ENTRY};
-use faux_jumeaux_machine::Stop;
+use faux_jumeaux_machine::{slice::Sha256, Stop};
 use machine_common::{rounds, Random};
 use soroban_sdk::testutils::{Address as _, Ledger as _};
 use soroban_sdk::token::StellarAssetClient;
@@ -49,6 +49,17 @@ struct Claimed {
     lie: Option<u32>,
 }
 
+/// A contest somebody has announced.
+#[derive(Clone)]
+struct Contest {
+    claim: usize,
+    who: usize,
+    slice: u32,
+    proof: Vec<u8>,
+    /// There is something wrong in the proof, or it is cut short.
+    spoiled: bool,
+}
+
 struct Known {
     id: u64,
     terms: Terms,
@@ -56,7 +67,7 @@ struct Known {
     rewrite: usize,
     trials: u32,
     commitments: Vec<(usize, u8)>,
-    contests: Vec<(u32, usize, u32)>,
+    contests: Vec<Contest>,
     claims: Vec<Claimed>,
 }
 
@@ -306,33 +317,54 @@ impl Storm {
         }
     }
 
-    fn contest_commitment(&self, id: u64, claim: u32, challenger: &Address, slice: u32) -> BytesN<32> {
+    fn contest_commitment(&self, id: u64, claim: u32, Contest { who, slice, proof, .. }: &Contest) -> BytesN<32> {
         let env = &self.world.env;
         let mut preimage = self.world.bytes(b"faux-jumeaux/contest/1");
         preimage.append(&self.world.contract.address.clone().to_xdr(env));
         preimage.extend_from_array(&id.to_be_bytes());
         preimage.extend_from_array(&claim.to_be_bytes());
-        preimage.append(&challenger.clone().to_xdr(env));
+        preimage.append(&self.people[*who].clone().to_xdr(env));
         preimage.extend_from_array(&[7; 32]);
         preimage.extend_from_array(&slice.to_be_bytes());
+        preimage.extend_from_array(&Sha.sha256(proof));
         env.crypto().sha256(&preimage).into()
     }
 
     fn announce_contest(&mut self, pact: usize, claim: usize) {
         let who = self.person();
-        let Known { id, claims, .. } = &self.pacts[pact];
-        let (id, number, slices) = (*id, claims[claim].number, claims[claim].runs.iter().map(|run| run.list.len()).sum::<usize>());
-        let slice = match claims[claim].lie {
-            Some(slice) if self.random.below(2) == 0 => slice,
-            _ => self.random.below(slices + 1) as u32,
+        let Known { id, claims, rewrite, .. } = &self.pacts[pact];
+        let Claimed { number, input, runs, lie } = &claims[claim];
+        let (id, number, originals) = (*id, *number, runs[0].list.len());
+        let slice = match lie {
+            Some(slice) if self.random.below(2) == 0 => *slice,
+            _ => self.random.below(originals + runs[1].list.len() + 1) as u32,
         };
-        let commitment = self.contest_commitment(id, number, &self.people[who], slice);
+        let mut proof = match (slice as usize).checked_sub(originals) {
+            None => prove(&self.original, &[*input], slice as usize),
+            Some(slice) => prove(&self.rewrites[*rewrite], &[*input], slice.min(runs[1].list.len() - 1)),
+        };
+        // A proof with something wrong in it, or cut short, must never pass for a contradiction.
+        let spoiled = self.random.below(3) == 0;
+        if spoiled {
+            self.spoil(&mut proof);
+        }
+        let contest = Contest { claim, who, slice, proof, spoiled };
+        let commitment = self.contest_commitment(id, number, &contest);
         if call!(self, "contest_commit", self.world.contract.try_contest_commit(&id, &number, &commitment)).is_ok() {
-            self.pacts[pact].contests.push((claim as u32, who, slice));
+            self.pacts[pact].contests.push(contest);
             if self.random.below(3) != 0 {
                 self.world.wait(self.pacts[pact].terms.reveal_delay);
                 self.contest(pact);
             }
+        }
+    }
+
+    fn spoil(&mut self, proof: &mut Vec<u8>) {
+        let place = self.random.below(proof.len());
+        match self.random.below(3) {
+            0 => proof.truncate(place),
+            1 => proof.push(0),
+            _ => proof[place] ^= 1 << self.random.below(8),
         }
     }
 
@@ -341,24 +373,13 @@ impl Storm {
             return;
         }
         let at = self.random.below(self.pacts[pact].contests.len());
-        let (claim, who, slice) = self.pacts[pact].contests[at];
-        let known = &self.pacts[pact];
-        let Claimed { number, input, runs, lie } = &known.claims[claim as usize];
-        let originals = runs[0].list.len();
-        let mut proof = match (slice as usize).checked_sub(originals) {
-            None => prove(&self.original, &[*input], slice as usize),
-            Some(slice) => prove(&self.rewrites[known.rewrite], &[*input], slice.min(runs[1].list.len() - 1)),
-        };
-        let (id, number, lie) = (known.id, *number, *lie);
-        // A proof with something wrong in it, or cut short, must never pass for a contradiction.
-        let spoiled = self.random.below(3) == 0;
-        if spoiled {
-            let place = self.random.below(proof.len());
-            match self.random.below(3) {
-                0 => proof.truncate(place),
-                1 => proof.push(0),
-                _ => proof[place] ^= 1 << self.random.below(8),
-            }
+        let Contest { claim, who, slice, mut proof, spoiled } = self.pacts[pact].contests[at].clone();
+        let Known { id, claims, .. } = &self.pacts[pact];
+        let (id, number, lie) = (*id, claims[claim].number, claims[claim].lie);
+        // Sometimes, not the proof that was announced.
+        let other = self.random.below(6) == 0;
+        if other {
+            self.spoil(&mut proof);
         }
         let proof = self.world.bytes(&proof);
         let challenger = self.people[who].clone();
@@ -367,6 +388,7 @@ impl Storm {
             self.world.contract.try_contest(&id, &number, &challenger, &self.world.salt(), &slice, &proof)
         );
         if let Ok(was_false) = result {
+            assert!(!other, "another proof than the one announced");
             self.pacts[pact].contests.swap_remove(at);
             // Whoever replays the first false slice wins; nobody wins against the truth.
             assert!(!was_false || lie.is_some(), "an honest claim was refuted, spoiled proof: {spoiled}");
@@ -442,7 +464,8 @@ impl Storm {
         for known in &self.pacts {
             let pact = contract.pact(&known.id);
             assert_eq!(pact.terms, known.terms, "the terms never change");
-            if matches!(pact.status, Status::Proposed | Status::Open | Status::Found(_)) {
+            let is_unpaid = matches!(pact.status, Status::Proposed | Status::Open | Status::Found(_));
+            if is_unpaid {
                 owed += known.terms.amount;
             }
             let mut answered = 0;
@@ -450,6 +473,10 @@ impl Storm {
                 let stage = contract.long_claim(&known.id, &claim.number).stage;
                 if matches!(stage, LongStage::Listing | LongStage::Answered(..)) {
                     owed += known.terms.bond;
+                }
+                // Half of the bond of a liar waits for whoever gets the money.
+                if is_unpaid && matches!(stage, LongStage::Refuted(_)) {
+                    owed += known.terms.bond - known.terms.bond / 2;
                 }
                 answered += matches!(stage, LongStage::Answered(..)) as u32;
                 assert!(claim.lie.is_some() || !matches!(stage, LongStage::Refuted(_)));

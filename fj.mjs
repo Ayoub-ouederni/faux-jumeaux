@@ -30,7 +30,7 @@ const HELP = `
     show PACT                                 where a pact stands
     settle PACT [LONG-CLAIM]                  pay a winner who had to wait: for earlier claims, or
                                               until nobody can contest a long claim any more
-    contest PACT LONG-CLAIM                   check a long claim here, and take the bond if it lies
+    contest PACT LONG-CLAIM                   check a long claim here, and take half the bond if it lies
     watch [PACT…] [--minutes 60]              guard these pacts, or all of them: look for differences and
           [--example INPUT]…                  claim them, check long claims and contest the false ones
     release PACT                              nobody found anything in time: pay the author

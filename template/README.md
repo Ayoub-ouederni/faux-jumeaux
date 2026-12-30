@@ -35,8 +35,8 @@ takes less than a second here, and prints the shortest input it can find.
 node fj.mjs open original.fj rewrite.fj --amount 100
 ```
 
-This makes three test accounts, publishes both programs, locks 100 test XLM and prints the number of
-the pact. Then claim it with what the hunter found:
+This makes test accounts for a client and an author, publishes both programs, locks 100 test XLM and
+prints the number of the pact. Then claim it with what the hunter found:
 
 ```sh
 node fj.mjs claim PACT "90"

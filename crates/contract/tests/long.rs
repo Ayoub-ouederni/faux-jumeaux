@@ -147,13 +147,14 @@ fn a_false_slice_costs_the_bond_wherever_it_is() {
         let at = side * slices + slice;
         assert!(case.contest(claim, &challenger, at, slices));
         assert_eq!(case.stage(claim), LongStage::Refuted(at as u32));
-        assert_eq!([&challenger, author, hunter].map(|who| case.balance(who)), [BOND / 2, BOND / 2, 0]);
+        assert_eq!([&challenger, author, hunter].map(|who| case.balance(who)), [BOND / 2, 0, 0]);
         // The pact goes on as if nothing had happened.
         case.wait_for_the_end();
         assert_eq!(refused!(contract.try_long_settle(&case.pact, &claim)), Error::WrongStage);
         assert_eq!(contract.pact(&case.pact).status, Status::Open);
         assert_eq!(contract.pact(&case.pact).trials.running, 0);
-        assert_eq!(case.balance(&contract.address), AMOUNT);
+        assert_eq!(contract.pact(&case.pact).forfeited, BOND / 2, "for whoever gets the money in the end");
+        assert_eq!(case.balance(&contract.address), AMOUNT + BOND / 2);
     }
 }
 
@@ -184,7 +185,7 @@ fn a_run_cannot_be_said_to_end_early_late_or_differently() {
     let claim = case.claim(&runs);
     assert!(matches!(case.stage(claim), LongStage::Answered(report, _) if report.verdict == Verdict::RewriteCrashed));
     assert!(case.contest(claim, &case.world.author, slices + 1, slices));
-    assert_eq!(case.balance(&case.world.author), BOND);
+    assert_eq!(case.balance(&case.world.author), BOND / 2);
 
     // Too late: slices after the end can only repeat it. Anything else is false.
     let case = same();
@@ -243,15 +244,57 @@ fn a_contest_that_hides_something_is_refused_and_changes_nothing() {
 
 #[test]
 fn contesting_oneself_does_not_save_the_bond() {
-    let case = same();
-    let mut runs = case.runs();
-    runs[1].ending.checkpoint.state.registers[10] = 1;
-    *runs[1].list.last_mut().unwrap() = runs[1].ending.hash(&Sha);
-    let slices = runs[0].list.len();
-    let claim = case.claim(&runs);
-    assert!(case.contest(claim, &case.world.hunter, 2 * slices - 1, slices));
-    assert_eq!(case.balance(&case.world.hunter), BOND / 2);
-    assert_eq!(case.balance(&case.world.author), BOND / 2);
+    // The author lies from another account, then contests the lie before anybody else does.
+    let case = different();
+    let World { contract, author, hunter, .. } = &case.world;
+    let (lie, last) = lie_about_the_original(&case);
+    let claim = case.claim(&lie);
+    assert!(case.contest(claim, author, last, lie[0].list.len()));
+    assert_eq!([author, hunter].map(|who| case.balance(who)), [BOND / 2, 0]);
+    // The other half is for the finder who comes later, and was the reason to lie.
+    let finder = wins_a_trial(&case, claim + 1);
+    assert_eq!([author, &finder].map(|who| case.balance(who)), [BOND / 2, REWARD + BOND / 2]);
+    assert_eq!(case.balance(&contract.address), 0);
+}
+
+/// Once the money of the pact is gone, there is nothing left to add half a bond to.
+#[test]
+fn a_lie_that_comes_after_the_winner_changes_nothing_for_them() {
+    let case = different();
+    let World { contract, author, hunter, env, .. } = &case.world;
+    // The finder announces first. The liar opens a claim in the meantime, after the trial of the finder.
+    let finder = Address::generate(env);
+    case.world.commit(case.pact, &finder, &[1]);
+    case.world.wait(DELAY);
+    let trial = contract.trial_open(&case.pact, &finder, &case.world.salt(), &case.world.bytes(&[1]));
+    let (lie, last) = lie_about_the_original(&case);
+    let claim = case.claim(&lie);
+    rule(&case, trial);
+    assert_eq!((contract.pact(&case.pact).status, case.balance(&finder)), (Status::Paid, REWARD));
+
+    let challenger = Address::generate(env);
+    assert!(case.contest(claim, &challenger, last, lie[0].list.len()));
+    assert_eq!([&challenger, author, hunter].map(|who| case.balance(who)), [BOND / 2, BOND / 2, 0]);
+    assert_eq!((contract.pact(&case.pact).forfeited, case.balance(&contract.address)), (0, 0));
+}
+
+/// Somebody who has worked out nothing announces a contest of the right slice, waits for an honest proof,
+/// and tries to be faster with a copy of it.
+#[test]
+fn a_proof_cannot_be_copied_even_by_who_has_announced_a_contest() {
+    let case = different();
+    let World { contract, env, .. } = &case.world;
+    let (lie, last) = lie_about_the_original(&case);
+    let claim = case.claim(&lie);
+    let (honest, copycat) = (Address::generate(env), Address::generate(env));
+    let (proof, salt, slice) = (prove(&case.files[0], &case.input, last), case.world.salt(), last as u32);
+    case.announce(claim, &copycat, slice, &salt, &[]);
+    case.announce(claim, &honest, slice, &salt, &proof);
+    case.world.wait(DELAY);
+    let show = |who: &Address| contract.try_contest(&case.pact, &claim, who, &salt, &slice, &case.world.bytes(&proof));
+    assert_eq!(refused!(show(&copycat)), Error::NoSuchCommitment);
+    assert_eq!(show(&honest), Ok(Ok(true)));
+    assert_eq!([&honest, &copycat].map(|who| case.balance(who)), [BOND / 2, 0]);
 }
 
 #[test]
@@ -261,11 +304,12 @@ fn a_contest_cannot_be_copied_rushed_or_late() {
     let runs = case.runs();
     let claim = case.claim(&runs);
     let (first, copycat) = (Address::generate(env), Address::generate(env));
-    let proof = case.world.bytes(&prove(&case.files[0], &case.input, 0));
+    let shown = prove(&case.files[0], &case.input, 0);
+    let proof = case.world.bytes(&shown);
     let show = |who: &Address, slice: u32| {
         refused!(contract.try_contest(&case.pact, &claim, who, &case.world.salt(), &slice, &proof))
     };
-    case.announce(claim, &first, 0, &case.world.salt());
+    case.announce(claim, &first, 0, &case.world.salt(), &shown);
     assert_eq!(show(&first, 0), Error::RevealTooEarly);
     case.world.wait(DELAY);
     assert_eq!(show(&copycat, 0), Error::NoSuchCommitment);
@@ -276,7 +320,7 @@ fn a_contest_cannot_be_copied_rushed_or_late() {
 
     // Announced at the last moment: still counts. Settling has to wait for it.
     case.world.wait(CONTEST - DELAY);
-    case.announce(claim, &first, 0, &case.world.salt());
+    case.announce(claim, &first, 0, &case.world.salt(), &shown);
     case.world.wait(1);
     let late = BytesN::from_array(env, &[1; 32]);
     assert_eq!(refused!(contract.try_contest_commit(&case.pact, &claim, &late)), Error::ContestTooLate);
@@ -392,10 +436,10 @@ fn a_false_claim_cannot_take_the_place_of_a_true_one() {
     let honest = wins_a_trial(&case, claim + 1);
     assert_eq!(refused!(contract.try_settle(&case.pact)), Error::TooEarlyToSettle);
 
-    // Whoever proves it false, the author included, half of the bond is for the one who had to wait.
+    // Whoever proves it false, the author included, the one who had to wait gets half of the bond.
     let challenger = Address::generate(env);
     assert!(case.contest(claim, &challenger, last, slices));
-    assert_eq!([&challenger, &honest, author, hunter].map(|who| case.balance(who)), [BOND / 2, BOND / 2, 0, 0]);
+    assert_eq!([&challenger, &honest, author, hunter].map(|who| case.balance(who)), [BOND / 2, 0, 0, 0]);
     contract.settle(&case.pact);
     assert_eq!(case.balance(&honest), REWARD + BOND / 2);
     assert_eq!(case.balance(&contract.address), 0);
@@ -410,7 +454,7 @@ fn lie_about_the_original(case: &Case) -> ([Run; 2], usize) {
     (runs, last)
 }
 
-/// Somebody shows a difference in a trial, and has to wait for the claims before it.
+/// Somebody shows a difference in a trial.
 fn wins_a_trial(case: &Case, number: u32) -> Address {
     let World { contract, env, .. } = &case.world;
     let honest = Address::generate(env);
@@ -419,13 +463,18 @@ fn wins_a_trial(case: &Case, number: u32) -> Address {
     case.world.wait(DELAY);
     let trial = contract.trial_open(&case.pact, &honest, &case.world.salt(), &case.world.bytes(&[1]));
     assert_eq!(trial, number, "trials and long claims share their numbers");
+    rule(case, trial);
+    honest
+}
+
+/// Runs a trial to its end.
+fn rule(case: &Case, trial: u32) {
+    let World { contract, env, .. } = &case.world;
     env.cost_estimate().disable_resource_limits();
     env.cost_estimate().budget().reset_unlimited();
     while !matches!(contract.trial(&case.pact, &trial).stage, faux_jumeaux::Stage::Ruled(_)) {
         contract.trial_step(&case.pact, &trial, &10_000_000);
     }
-    assert!(matches!(contract.pact(&case.pact).status, Status::Found(_)));
-    honest
 }
 
 /// Of two claims, the one opened first is paid; the bond of the other one still comes back.
@@ -541,9 +590,10 @@ fn a_contest_is_kept_until_it_can_be_shown() {
     let claim = case.claim(&lie);
     let (challenger, salt) = (Address::generate(&case.world.env), case.world.salt());
     case.world.wait(2 * DAY);
-    case.announce(claim, &challenger, last as u32, &salt);
+    let proof = prove(&case.files[0], &case.input, last);
+    case.announce(claim, &challenger, last as u32, &salt, &proof);
     case.world.wait(DAY + REVEAL_GRACE);
-    let proof = case.world.bytes(&prove(&case.files[0], &case.input, last));
+    let proof = case.world.bytes(&proof);
     assert!(case.world.contract.contest(&case.pact, &claim, &challenger, &salt, &(last as u32), &proof));
 }
 

@@ -487,8 +487,8 @@ export class FauxJumeaux {
   }
 
   async pact(source, id) {
-    const { terms, claim_until, status: [status, winner], trials } = (await this.#view(source, 'pact', u64(id))).value;
-    return { ...terms, original: hex(terms.original), rewrite: hex(terms.rewrite), claim_until, status, winner, trials };
+    const { terms, claim_until, status: [status, winner], trials, forfeited } = (await this.#view(source, 'pact', u64(id))).value;
+    return { ...terms, original: hex(terms.original), rewrite: hex(terms.rewrite), claim_until, status, winner, trials, forfeited };
   }
 
   async credit(source, token, owner) {
@@ -669,10 +669,11 @@ export class FauxJumeaux {
   }
 
   /** What to announce before contesting a slice. Must match `commitment` in crates/contract/src/long.rs. */
-  contestCommitment(id, claim, challenger, salt, slice) {
+  contestCommitment(id, claim, challenger, salt, { slice, proof }) {
     return hash(join([
       new TextEncoder().encode('faux-jumeaux/contest/1'),
       address(this.id).toXDR(), bigEndian(id, 8), bigEndian(claim, 4), address(challenger).toXDR(), salt, bigEndian(slice, 4),
+      hash(proof),
     ]));
   }
 
@@ -682,7 +683,7 @@ export class FauxJumeaux {
     const wanted = delay ?? (await this.pact(challenger, id)).reveal_delay;
     onProgress({ stage: 'committing' });
     const announced = await this.#send(
-      keypair, 'contest_commit', u64(id), u32(claim), bytes(this.contestCommitment(id, claim, challenger, salt, slice)));
+      keypair, 'contest_commit', u64(id), u32(claim), bytes(this.contestCommitment(id, claim, challenger, salt, { slice, proof })));
     onProgress({ stage: 'committed', ...announced });
     await this.chain.waitForLedger(announced.ledger + wanted);
     const replayed = await this.#patiently(() => this.#send(

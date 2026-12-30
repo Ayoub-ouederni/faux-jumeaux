@@ -118,8 +118,8 @@ const past = await Promise.all(transactions.map(async ({ tx }) => {
     return { ...call, original: hex(original), rewrite: hex(rewrite), input, maxSteps, memoryFactor };
   }
   if (['reveal', 'long_answer', 'contest', 'long_settle', 'settle'].includes(call.method)) {
-    const { original, rewrite, max_steps: maxSteps, memory_factor: memoryFactor, bond, amount, author } = await contract.pact(me, call.args[0]);
-    return { ...call, original, rewrite, input: call.args[3], maxSteps, memoryFactor, bond, amount, author };
+    const { original, rewrite, max_steps: maxSteps, memory_factor: memoryFactor, bond, amount, forfeited } = await contract.pact(me, call.args[0]);
+    return { ...call, original, rewrite, input: call.args[3], maxSteps, memoryFactor, bond, amount, forfeited };
   }
   return call;
 }));
@@ -127,6 +127,7 @@ const past = await Promise.all(transactions.map(async ({ tx }) => {
 /** Does the network say that this transaction paid these amounts to these people? */
 const paid = ({ payments }, wanted) => Object.entries(wanted).every(([to, amount]) =>
   payments.filter((payment) => payment.to === to).reduce((sum, payment) => sum + payment.amount, 0n) === amount);
+const total = ({ payments }) => payments.reduce((sum, { amount }) => sum + amount, 0n);
 /** What each kind of call must agree with, worked out again on this computer. */
 const AGAIN = {
   duel: (call, { shows }) => bench.judge(call.input, call).verdict === shows,
@@ -137,16 +138,14 @@ const AGAIN = {
     const ours = bench.longRuns(input, call);
     return bench.judge(input, call).verdict === shows && ours.every(({ ending }, side) => hex(ending) === hex(endings[side]));
   },
-  // The proof is what we would have sent. The bond is only shared if the contract found the slice false. If the
-  // challenger waited behind this claim, both halves are theirs.
-  contest({ args: [, , challenger, , slice, proof], ...call }, { shows, input: file, waited }) {
+  // The proof is what we would have sent. Half of the bond is only paid if the contract found the slice false.
+  contest({ args: [, , challenger, , slice, proof], ...call }, { shows, input: file }) {
     const input = read(`tests/inputs/${file}`);
     const first = bench.longRuns(input, call)[0].records.length;
     const run = bench.trace(slice < first ? 0 : 1, input);
     for (let i = slice < first ? 0 : first; i < slice; i++) run.next();
-    return hex(run.prove()) === hex(proof)
-      && paid(call, shows !== 'FalseSlice' ? { [challenger]: 0n } : waited ? { [challenger]: call.bond }
-        : { [challenger]: call.bond / 2n, [call.author]: call.bond / 2n });
+    const reward = shows === 'FalseSlice' ? call.bond / 2n : 0n;
+    return hex(run.prove()) === hex(proof) && paid(call, { [challenger]: reward }) && total(call) === reward;
   },
 };
 transactions.forEach((entry, i) => {
@@ -155,7 +154,8 @@ transactions.forEach((entry, i) => {
   const again = call.original && AGAIN[call.method];
   if (again) bench.load(byHash.get(call.original), byHash.get(call.rewrite));
   const good = call.contract === address && call.successful === !REFUSALS.has(shows) && (!again || again(call, entry))
-    && (!/settle/.test(call.method) || call.payments.reduce((sum, { amount }) => sum + amount, 0n) === call.amount + (call.method === 'settle' ? 0n : call.bond));
+    // Whoever is paid in the end also gets what liars left in the pact.
+    && (!/settle/.test(call.method) || total(call) === call.amount + call.forfeited + (call.method === 'settle' ? 0n : call.bond));
   check(good, `${shows}: ${what}${again ? ' (judged again here)' : ''}\n         ${TESTNET.explorer}/tx/${tx}`);
 });
 check(CHEATS.every(({ title }) => transactions.some(({ what }) => what.endsWith(title))), `all ${CHEATS.length} cheats are there`);
