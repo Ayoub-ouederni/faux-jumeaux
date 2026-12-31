@@ -1,11 +1,12 @@
 // The commands that talk to the contract.
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { Bench } from '../js/machine.mjs';
 import { publishAll } from '../js/setup.mjs';
 import { BILLION, Chain, FauxJumeaux, LEDGER_SECONDS, ONE, StrKey, TESTNET, XLM, nameOf } from '../js/stellar.mjs';
 import { account, known } from './accounts.mjs';
-import { describe, need, readInput, readProgram } from './programs.mjs';
+import { describe, facts, need, readInput, readProgram } from './programs.mjs';
 
 const DAY = (24 * 3600) / LEDGER_SECONDS;
 const MAX_STEPS = 10_000_000;
@@ -14,7 +15,33 @@ const count = (number) => number.toLocaleString('en-US');
 /** A number of ledgers, in time. */
 const span = (ledgers) => (ledgers < 24 ? `${ledgers * LEDGER_SECONDS} seconds` : `${Math.ceil((ledgers * LEDGER_SECONDS) / 60)} minutes`);
 export const units = (amount) => (Number(amount) / Number(ONE)).toLocaleString('en-US', { maximumFractionDigits: 7 });
-export const tell = (what, { hash } = {}) => console.log(`  ${what}${hash ? `\n      ${TESTNET.explorer}/tx/${hash}` : ''}`);
+/** What was sent, for `--json`. */
+export const sent = [];
+export const tell = (what, { hash } = {}) => {
+  if (hash) sent.push({ what, link: `${TESTNET.explorer}/tx/${hash}` });
+  console.log(`  ${what}${hash ? `\n      ${TESTNET.explorer}/tx/${hash}` : ''}`);
+};
+
+/**
+ * What moves money can be prepared first: `--dry` says what would be sent, and stops. `--plan` then takes the
+ * fingerprint of what was shown, and refuses to send anything else. Returns the plan if this is where it ends.
+ */
+function announce(message, exact, { dry, plan }) {
+  const fingerprint = createHash('sha256').update(JSON.stringify([message, exact])).digest('hex');
+  need(!plan || plan === fingerprint, 'Something has changed since this was shown: nothing was sent. Start again.');
+  if (!dry) return null;
+  console.log(`\n${message.replace(/^/gm, '  ')}\n\n  Nothing was sent.\n`);
+  return { message, fingerprint };
+}
+
+/** An address, with its name if it is a test account of this computer. */
+function whose(address) {
+  const [name] = Object.entries(known()).find(([, one]) => one === address) ?? [];
+  return name ? `the test account "${name}" of this computer (${address.slice(0, 6)}…${address.slice(-4)})` : address;
+}
+const mine = (name) => (known()[name] ? whose(known()[name]) : `a new test account of this computer, "${name}"`);
+const daysOf = (days) => `${days} ${Number(days) === 1 ? 'day' : 'days'}`;
+const currency = (token) => (token === XLM ? 'test XLM' : `of the token ${token}`);
 
 export function contractFor({ contract }) {
   if (contract) need(StrKey.isValidContract(contract), `--contract ${contract}: this is not the address of a contract.`);
@@ -66,6 +93,18 @@ export async function open([original, rewrite], options) {
   };
   if (options.author) need(StrKey.isValidEd25519PublicKey(options.author), `--author ${options.author}: this is not an address.`);
 
+  const hunterGets = (Number(units(terms.amount).replaceAll(',', '')) * terms.hunter_share) / 10_000;
+  const plan = announce(`Open a pact on the Stellar TEST network (this money is worth nothing).
+Locked: ${units(terms.amount)} ${currency(token)}, from ${mine(options.as ?? 'client')}.
+On: the two programs below always answer the same ("${about}").
+If somebody shows a difference within ${daysOf(days)}: ${hunterGets.toLocaleString('en-US', { maximumFractionDigits: 7 })} to them, the rest back.
+If nobody does: everything to the author of the rewrite, ${options.author ? `${whose(options.author)}, who must accept first` : `${mine('author')}, which accepts at once`}.${
+  terms.memory_factor ? `\nA rewrite that needs over ${terms.memory_factor} times the memory counts as different.` : ''}${
+  bond ? `\nLong claims are taken, with a bond of ${bond}, contested for ${daysOf(contest)}.` : ''}
+Original: ${original} (${terms.original.slice(0, 16)}…)
+Rewrite: ${rewrite} (${terms.rewrite.slice(0, 16)}…)`, [terms.original, terms.rewrite, options.contract ?? null], options);
+  if (plan) return plan;
+
   const contract = contractFor(options);
   const client = await account(options.as ?? 'client', chain);
   const author = options.author ?? (await account('author', chain)).publicKey();
@@ -82,11 +121,27 @@ export async function open([original, rewrite], options) {
   if (ours) tell(`pact ${id} accepted by "${ours}"`, await contract.accept(await account(ours, chain), id));
   else console.log(`\n  The author must now accept:  node fj.mjs accept ${id}`);
   console.log(`\n  To claim:  node fj.mjs claim ${id} INPUT\n`);
+  return { pact: Number(id), accepted: Boolean(ours), author };
 }
 
 export async function accept([pact], options) {
   const id = readPact(pact);
-  tell(`pact ${id} accepted`, await contractFor(options).accept(await account(options.as ?? 'author', chain), id));
+  const [contract, name] = [contractFor(options), options.as ?? 'author'];
+  if (options.dry || options.plan) {
+    const { status, ...terms } = await contract.pact(undefined, id);
+    need(status === 'Proposed', `Pact ${id} cannot be accepted: ${status}.`);
+    need(terms.author === known()[name], `Pact ${id} waits for ${whose(terms.author)}, which is not the test account "${name}" of this computer.`);
+    const plan = announce(`Accept pact ${id} on the Stellar TEST network (this money is worth nothing).
+It says that the two programs below always answer the same ("${terms.about}").
+Locked: ${units(terms.amount)} ${currency(terms.token)}, by ${whose(terms.client)}.
+From now on, whoever shows a difference within ${span(terms.claim_window)} gets ${terms.hunter_share / 100} %, and the rest goes back.
+If nobody does, everything goes to ${whose(terms.author)}.
+Original: ${terms.original.slice(0, 16)}…
+Rewrite: ${terms.rewrite.slice(0, 16)}…`, [terms.original, terms.rewrite, contract.id], options);
+    if (plan) return plan;
+  }
+  tell(`pact ${id} accepted`, await contract.accept(await account(name, chain), id));
+  return { pact: Number(id), accepted: true };
 }
 
 export async function cancel([pact], options) {
@@ -102,6 +157,22 @@ export async function release([pact], options) {
 export async function claim([pact, word], options) {
   const [id, input] = [readPact(pact), readInput(word)];
   const contract = contractFor(options);
+  if (options.dry || options.plan) {
+    const terms = await contract.pact(undefined, id);
+    need(terms.status === 'Open', `Pact ${id} takes no claim: ${terms.status}.`);
+    const duel = (await benchFor(contract, terms)).judge(input, { maxSteps: terms.max_steps, memoryFactor: terms.memory_factor });
+    if (!duel.difference) {
+      console.log(`\n  ${duel.verdict}: the contract would not pay for this input. Nothing was sent.\n`);
+      return { pact: Number(id), summary: 'The contract would not pay for this input.', ...facts(duel, input) };
+    }
+    const plan = announce(`Claim pact ${id} on the Stellar TEST network (this money is worth nothing).
+It says that two programs always answer the same ("${terms.about}").
+They do not (${duel.verdict}) on the input ${describe(input)}.
+If the contract finds the same: ${terms.hunter_share / 100} % of ${units(terms.amount)} ${currency(terms.token)} to ${mine(options.as ?? 'hunter')}.${
+  duel.long && terms.contest_window ? `\nThis one is too long for the contract to run: ${units(terms.bond)} are put down, and lost if the claim is false.` : ''}`,
+    [nameOf(input), contract.id], options);
+    if (plan) return plan;
+  }
   const hunter = await account(options.as ?? 'hunter', chain);
   const terms = await contract.pact(hunter.publicKey(), id);
   const before = await chain.balance(terms.token, hunter.publicKey());
@@ -110,12 +181,20 @@ export async function claim([pact, word], options) {
   console.log(`\n  ${report.verdict}${claim ? ', unless somebody proves this claim false' : ''}`);
   if (!report.difference) {
     console.log('  Nothing is paid for this input.\n');
-    return;
+    return { pact: Number(id), verdict: report.verdict, paid: false };
+  }
+  const outcome = { pact: Number(id), verdict: report.verdict };
+  if (options['no-wait'] && (claim || (await contract.pact(hunter.publicKey(), id)).status === 'Found')) {
+    const command = `node fj.mjs settle ${id}${claim ? ` ${claim}` : ''}`;
+    console.log(`  To collect, once the earlier claims and the contests are over:  ${command}\n`);
+    return { ...outcome, paid: false, to_collect_later: command };
   }
   if (claim) console.log(`  You may stop here, and collect once the contests are over:  node fj.mjs settle ${id} ${claim}
   Do it within a day of their end: after that, a claim that came later no longer waits for yours.\n`);
   await collect(contract, hunter, id, claim);
-  console.log(`  Balance: ${units(before)} before, ${units(await chain.balance(terms.token, hunter.publicKey()))} after.\n`);
+  const after = await chain.balance(terms.token, hunter.publicKey());
+  console.log(`  Balance: ${units(before)} before, ${units(after)} after.\n`);
+  return { ...outcome, paid: after > before, balance_before: units(before), balance_after: units(after) };
 }
 
 /**
@@ -267,8 +346,7 @@ class Earlier {
 
 export async function show([pact], options) {
   const id = readPact(pact);
-  const reader = await account(options.as ?? 'hunter', chain);
-  const { status, winner, trials, forfeited, ...terms } = await contractFor(options).pact(reader.publicKey(), id);
+  const { status, winner, trials, forfeited, ...terms } = await contractFor(options).pact(undefined, id);
   const left = terms.claim_until - (await chain.ledger());
   console.log(`
   Pact ${id}: ${terms.about}
@@ -283,6 +361,13 @@ export async function show([pact], options) {
     long runs  ${terms.contest_window ? `up to ${count(terms.max_steps)} steps, with a bond of ${units(terms.bond)}, contested for ${((terms.contest_window * LEDGER_SECONDS) / 3600).toFixed(1)} hours` : 'not accepted'}
     trials     ${trials.opened} opened, ${trials.running} running
 `);
+  return {
+    pact: Number(id), about: terms.about, status, ...(winner && { winner: winner.hunter }),
+    amount: units(terms.amount), token: terms.token === XLM ? 'XLM' : terms.token, hunter_percent: terms.hunter_share / 100,
+    client: terms.client, author: terms.author, original: terms.original, rewrite: terms.rewrite,
+    ...(terms.claim_until ? { hours_left_to_claim: Math.max(0, Number(((left * LEDGER_SECONDS) / 3600).toFixed(1))) } : { claims: 'once the author has accepted' }),
+    ...(terms.memory_factor && { memory_factor: terms.memory_factor }), max_steps: terms.max_steps, network: 'testnet',
+  };
 }
 
 export async function accounts() {

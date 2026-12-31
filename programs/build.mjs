@@ -8,11 +8,11 @@
 //
 // The Rust ports need rustup with Rust 1.101.0 and its `rust-src`, plus libclang for bindgen.
 
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { RUST_RUNTIME, compileRust } from './rust.mjs';
 import { ROOT, compile, findZig } from './zig.mjs';
 
 const HERE = join(ROOT, 'programs');
@@ -22,7 +22,6 @@ const CJSON = join(HERE, 'third_party/cjson-1.7.19');
 const JSMN = join(HERE, 'third_party/jsmn-1.1.0');
 const PICO = join(HERE, 'third_party/picohttpparser-1.5');
 const RISCV_TESTS = join(HERE, 'third_party/riscv-tests');
-const RUST_VERSION = '1.101.0';
 
 const update = process.argv.includes('--update');
 const onlyC = process.argv.includes('--c');
@@ -51,29 +50,7 @@ const LINEUP = [
 ];
 
 /** Builds one of the packages of programs/rust as a static library that C can call. */
-function buildRust(name, library, options = []) {
-  const manifest = join(HERE, 'rust', name, 'Cargo.toml');
-  const target = join(ROOT, 'target/programs');
-  execFileSync(
-    'cargo',
-    [
-      'build', '--release', '--locked', '--manifest-path', manifest, '--target-dir', target,
-      '--target', 'riscv32im-risc0-zkvm-elf', '-Zbuild-std=std,panic_abort', ...options,
-    ],
-    {
-      stdio: 'inherit',
-      env: {
-        ...process.env,
-        RUSTUP_TOOLCHAIN: process.env.RUSTUP_TOOLCHAIN ?? RUST_VERSION,
-        // Building the standard library ourselves is not a stable feature yet.
-        RUSTC_BOOTSTRAP: '1',
-        // Without this, panic messages would carry the path of this folder into the program.
-        RUSTFLAGS: '-Zunstable-options -Cpanic=immediate-abort',
-      },
-    },
-  );
-  return join(target, 'riscv32im-risc0-zkvm-elf/release', `lib${library}.a`);
-}
+const buildRust = (name, options = []) => compileRust(join(HERE, 'rust', name, 'Cargo.toml'), ['--locked', ...options]);
 
 function* programs(zig) {
   const adapters = Object.fromEntries(['drawing', 'gif', 'film'].map((name) => [name, join(HERE, `adapters/${name}.c`)]));
@@ -108,16 +85,16 @@ function* programs(zig) {
   }
   if (onlyC) return;
   for (const port of ['published', 'fixed']) {
-    const library = buildRust(port, `giflib_${port}`);
+    const library = buildRust(port);
     for (const [what, adapter] of Object.entries(adapters)) {
-      const sources = [join(HERE, 'runtime/rust_std.c'), adapter, library];
+      const sources = [RUST_RUNTIME, adapter, library];
       yield [`${what}-${port}`, compile(zig, { sources, include: [GIFLIB] })];
     }
   }
   for (const { adapter, rewrites } of LINEUP) {
     for (const rewrite of rewrites) {
-      const library = buildRust('lineup', 'lineup', ['-Zbuild-std-features=optimize_for_size', '--features', rewrite]);
-      const sources = [join(HERE, 'runtime/rust_std.c'), join(HERE, `adapters/${adapter}.c`), library];
+      const library = buildRust('lineup', ['-Zbuild-std-features=optimize_for_size', '--features', rewrite]);
+      const sources = [RUST_RUNTIME, join(HERE, `adapters/${adapter}.c`), library];
       yield [rewrite, compile(zig, { sources, flags: SMALL })];
     }
   }

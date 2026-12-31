@@ -66,6 +66,8 @@ export class Hunter {
   #kept = [];
   #reached = 0;
   tries = 0;
+  /** How many of them both programs answered, with the same answer. The others say nothing about the two. */
+  compared = 0;
 
   /**
    * @param {Bench} bench with the two programs loaded
@@ -118,6 +120,7 @@ export class Hunter {
   /** Runs both programs on an input, and keeps it if it reached something new. */
   #rule(input) {
     const verdict = this.#bench.rule(input);
+    if (verdict === 'Same') this.compared++;
     if (this.#learns) {
       const reached = this.#bench.reached();
       if (reached > this.#reached) this.#kept.push(input);

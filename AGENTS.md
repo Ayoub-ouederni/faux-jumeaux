@@ -12,6 +12,13 @@ node demo.mjs            # the page, at http://localhost:4105 (PORT=4200 to chan
 Node 20 or later is enough. There is no `npm install` step: the Stellar SDK is bundled in `js/vendor`, and the compiled
 contract and programs are in the repository.
 
+## Use it while you rewrite code
+
+`.mcp.json` declares `mcp.mjs`, whose tools compile two programs, compare them, hunt for a difference and read a pact.
+The [skill](.claude/skills/faux-jumeaux/SKILL.md) says how: read it before a rewrite. Without MCP, the same commands are in
+`node fj.mjs`, with `--json` for one object on the standard output. **`open`, `accept`, `claim` and the others that send something
+need the yes of the person**: use the tools, which ask, or `--dry` and show them the command. Never run them on your own.
+
 ## Test it
 
 ```sh
@@ -45,6 +52,9 @@ npm run test:page        # the page like a visitor, on the test network, in thre
 | `tools/portraits.mjs` | Takes the pictures of `docs/` on the real page | |
 | `web` | The page. Plain modules, no build step | |
 | `fj.mjs`, `cli` | The command line | |
+| `mcp.mjs` | The connector: speaks MCP, and runs `fj.mjs --json` for each tool. No logic of its own, except asking the person | `tests/mcp.test.mjs` speaks to it in both dialects |
+| `programs/rust.mjs` | Compiles a Rust package or a single file for the machine | `node programs/build.mjs`: the bytes must not change |
+| `action.yml`, `template/hunt.yml` | The hunt as a GitHub action, and how to use it elsewhere | `.github/workflows/hunt.yml` runs it on giflib-rs |
 
 Deploying: `node tools/deploy.mjs` (new copy, needs the Stellar CLI for its key), then `node tools/evidence.mjs`, which
 plays the story again and updates the identifiers in the README (`node tools/evidence.mjs film liar` for these scenes
@@ -68,4 +78,7 @@ only). `node check.mjs` complains until all of them agree.
 - **The number of a pact is chosen by the client.** A counter would let only one pact be opened per ledger.
 - **`js/stellar.mjs` must compute the same commitments as `claims.rs` and `long.rs`** in `crates/contract/src`, and repeats
   the numbers of `error.rs`.
+- **Standard output belongs to somebody.** `mcp.mjs` and `--json` put nothing on it but their answer: news go to the other one.
+- **What is shown is what is sent.** `--dry` gives a fingerprint of the plan, and `--plan` refuses to send if a file has
+  changed since. A new command that moves money must go through `announce` in `cli/pacts.mjs`.
 - `.fj` files are reproducible. If a hash changes and you did not mean it, something is wrong.

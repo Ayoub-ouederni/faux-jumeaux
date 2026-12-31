@@ -49,7 +49,8 @@ You can also drop the two `.fj` files on the page: `node demo.mjs`, last tab.
 
 ## Now with your own code
 
-Replace `original.c` and `rewrite.c`, then write the adapter. It is a `main` that uses the few functions
+Replace `original.c` and `rewrite.c`, then write the adapter. A rewrite in Rust is a `.rs` file or a `Cargo.toml`, whose
+function is `#[no_mangle] pub extern "C" fn`; it needs `rustup toolchain install 1.101.0 --component rust-src`. It is a `main` that uses the few functions
 of [`fj.h`](../programs/runtime/fj.h):
 
 ```c

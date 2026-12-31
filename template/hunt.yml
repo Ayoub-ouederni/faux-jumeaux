@@ -1,0 +1,26 @@
+# Copy this file to .github/workflows/hunt.yml in your project, and change the paths.
+# Each time the rewrite changes, it looks for an input on which it does not answer like the original.
+# If there is one, the check fails, shows both answers, and keeps the input: put it in your examples.
+name: Hunt
+on:
+  push:
+    paths: [rewrite/**, original/**, hunt/**]
+  pull_request:
+    paths: [rewrite/**, original/**, hunt/**]
+permissions:
+  contents: read
+
+jobs:
+  hunt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      # Replace "main" with a commit, so that nobody can change what runs here.
+      - uses: Ayoub-ouederni/faux-jumeaux@main
+        with:
+          adapter: hunt/adapter.c
+          original: original/parse_duration.c
+          rewrite: rewrite/Cargo.toml
+          examples: hunt/examples/*
+          seconds: 60

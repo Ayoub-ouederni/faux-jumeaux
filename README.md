@@ -139,7 +139,7 @@ network. Judging the rectangle cost 0.002 XLM in fees, the 100 × 100 GIF 0.01 X
 | Command | What it proves | Needs |
 |---|---|---|
 | `node check.mjs` | The 84 compiled programs match their hashes; the processor passes 50 of the 51 official RISC-V tests (the last one rewrites its own code, which is forbidden here); the film takes its billion steps; the contract online is the one in this folder and rules as this computer does; the transactions above succeeded or failed as we say, and their inputs, judged again, give the same verdicts and the same fingerprints | Node, 20 seconds |
-| `npm test` | The machine, the hunter and the network code | Node |
+| `npm test` | The machine, the hunter, the network code, and the tools for coding agents: among others, that no money moves without a yes | Node |
 | `cargo test` | 116 tests of the contract and the processor: every verdict, every refusal, money in equals money out after thousands of random calls, random programs against a second processor | Rust 1.101.0 |
 | `node tests/sail.mjs` | The processor does what [the official model of RISC-V](https://github.com/riscv/sail-riscv) does, on our programs and on thousands of random ones | Rust, three minutes, downloads Zig and the model |
 | `node tools/hunters.mjs` | What our hunter finds, and how fast. With `twins`: four million inputs on each of the two rewrites that hold | Node, two minutes, then five |
@@ -213,7 +213,8 @@ payment cannot be delivered, for instance because the finder has no trustline, t
 
 ## Your two programs
 
-[`template/`](template/README.md) goes from two C files to a paid pact in five commands. The part you write is a short
+[`template/`](template/README.md) goes from two C files to a paid pact in five commands. The rewrite may be in Rust too: a
+`.rs` file or a `Cargo.toml`. The part you write is a short
 `main` that turns bytes into a call of your function:
 
 ```c
@@ -238,6 +239,32 @@ first](https://stellar.expert/explorer/testnet/tx/fdcf09332136311db302415ce643cb
 [caught a
 liar](https://stellar.expert/explorer/testnet/tx/16408cad443c1fb2463eab9c58587351bbd41d1aa7b1838bd9655e7579119788) in
 the second.
+
+## While an AI rewrites the code
+
+Claude Code can hunt while it works. Open this folder with it, accept the `faux-jumeaux` server of
+[`.mcp.json`](.mcp.json), and say:
+
+> Rewrite this function in Rust, then look for a difference with the original until you find none.
+
+The server, [`mcp.mjs`](mcp.mjs), starts with Node alone. It gives the agent the commands of `fj.mjs` as tools: `compile`,
+`compare`, `hunt` and `read_pact`. Each difference comes back with the exact input and both answers. A
+[skill](.claude/skills/faux-jumeaux/SKILL.md) tells the agent how to go about it: hunt, fix the cause, keep the input, start
+again, and say "nothing found in so many inputs", never "identical". Compiling Rust needs
+[rustup](https://rustup.rs) and `rustup toolchain install 1.101.0 --component rust-src`; comparing and hunting do not.
+
+**In another project**, from its folder: `claude mcp add faux-jumeaux -- node /path/to/faux-jumeaux/mcp.mjs`, and copy the skill
+into its `.claude/skills`. Any other application that speaks [MCP](https://modelcontextprotocol.io) can use the same command.
+
+**Money waits for you.** `open_pact`, `accept_pact` and `claim_pact` prepare a transaction of the test network and show it in
+a dialog of your application. Nothing leaves before you say yes, a yes serves once, and nothing leaves if what was shown has
+changed since. Without a dialog you get the command to type yourself. This guards against haste, not against malice: an agent that
+may run any command in your terminal could also run `node fj.mjs open`. The skill forbids it; only the permissions
+you give the agent prevent it.
+
+**At each change, on GitHub.** [`action.yml`](action.yml) compiles both versions, hunts, and fails if they differ, with both
+answers in the summary and the input kept. [`template/hunt.yml`](template/hunt.yml) is the file to copy. Here
+[it runs](.github/workflows/hunt.yml) on giflib-rs: the corrected version must hold, and the published one must be caught.
 
 ## Limits, and what is not finished
 
@@ -283,6 +310,14 @@ counter-examples to financial strategies.
 We found nobody who does this for an ordinary library and its rewrite, with the original as the only rule, the
 held-back price as the bounty, and the whole execution inside a Stellar transaction.
 
+**For the agent that rewrites the code**, two projects came first, and do more than we do on that side.
+[Rust Anything](https://github.com/erkamyaman/rust-anything) records what the original answers, replays it against the Rust
+port, fuzzes both and gives the agent a gate to pass, with an MCP server, a skill and a GitHub action.
+[rra](https://github.com/juanpiarnay/rra) does it call by call, plants mistakes to test the tests, and keeps a journal that a
+person signs. If you own both the code and the port, start with them. They run on the machine of one of the parties, who
+then has to be believed. We found nothing in them about two parties, or money. That is the part we add: the search happens
+on your computer, but the verdict comes from a contract that neither side controls, and that pays.
+
 Believing a long computation until somebody contests it is how optimistic rollups work, and Fuel v1 and the first version
 of Optimism already settled a dispute in one round. On Stellar,
 **[stellar-chronovdf](https://github.com/PhucPM89/stellar-chronovdf)** has two parties with bonds narrow down a dispute
@@ -307,6 +342,7 @@ and the contract for a verifier. Here a finder needs a browser.
 | [`programs`](programs) | Adapters, cheating programs, third-party sources, and the compiled `.fj` files |
 | [`template`](template) | Your two programs |
 | [`web`](web), [`js`](js), [`cli`](cli) | The page, the shared code, the command line |
+| [`mcp.mjs`](mcp.mjs), [`action.yml`](action.yml) | The same commands for coding agents, and for GitHub |
 | [`deployments`](deployments) | Where the contract is, and the transactions |
 
 If the test network is reset, `node tools/deploy.mjs` puts everything back, and the page does it by itself.

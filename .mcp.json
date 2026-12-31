@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "faux-jumeaux": {
+      "command": "node",
+      "args": ["${CLAUDE_PROJECT_DIR:-.}/mcp.mjs"]
+    }
+  }
+}

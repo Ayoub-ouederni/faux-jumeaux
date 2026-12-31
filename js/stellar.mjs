@@ -1,6 +1,6 @@
 // Talks to the Faux Jumeaux contract. Works in a browser and in Node.
 import {
-  Address, Asset, Contract, Keypair, Networks, Operation, Server, SorobanDataBuilder, StrKey,
+  Account, Address, Asset, Contract, Keypair, Networks, Operation, Server, SorobanDataBuilder, StrKey,
   TransactionBuilder, assembleTransaction, hash, nativeToScVal, scValToNative, xdr,
 } from './vendor/stellar-sdk.mjs';
 
@@ -18,6 +18,8 @@ export const TESTNET = {
 };
 /** The contract of the native token on the test network. */
 export const XLM = Asset.native().contractId(TESTNET.passphrase);
+/** An address without a key, to read as anybody. */
+const NOBODY = StrKey.encodeEd25519PublicKey(new Uint8Array(32));
 /** Units in one XLM or one USDC. */
 export const ONE = 10_000_000n;
 /** Steps both programs may use together in one transaction, as in crates/contract/src/lib.rs. */
@@ -199,7 +201,10 @@ export class Chain {
   }
 
   async #build(source, ...operations) {
-    const account = await this.#ask((server) => server.getAccount(source));
+    return this.#draft(await this.#ask((server) => server.getAccount(source)), ...operations);
+  }
+
+  #draft(account, ...operations) {
     const builder = new TransactionBuilder(account, { fee: '10000', networkPassphrase: this.network.passphrase });
     for (const operation of operations) builder.addOperation(operation);
     return builder.setTimeout(120).build();
@@ -211,9 +216,9 @@ export class Chain {
     return simulation;
   }
 
-  /** Runs a call without sending anything. */
-  async view(operation, source) {
-    const simulation = await this.#simulate(await this.#build(source, operation));
+  /** Runs a call without sending anything. The `source` need not exist. */
+  async view(operation, source = NOBODY) {
+    const simulation = await this.#simulate(this.#draft(new Account(source, '0'), operation));
     return { value: decode(simulation.result?.retval), cost: costOf(simulation) };
   }
 

@@ -1,7 +1,7 @@
 // Compiles C for the Faux Jumeaux machine with Zig, whose C compiler is a single download.
 // Uses $ZIG if set, else a copy in .toolchain/, downloaded once and checked against its hash.
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -41,7 +41,7 @@ export async function findZig() {
   if (existsSync(zig)) return zig;
 
   const url = `https://ziglang.org/download/${VERSION}/${folder}.tar.xz`;
-  console.log(`Downloading ${url} (about 50 MB, once)`);
+  console.error(`Downloading ${url} (about 50 MB, once)`);
   const response = await fetch(url);
   if (!response.ok) throw new Error(`download failed: ${response.status}`);
   const archive = Buffer.from(await response.arrayBuffer());
@@ -55,26 +55,31 @@ export async function findZig() {
   return zig;
 }
 
+/** Runs a compiler. Returns what it prints; if it refuses, the error says why, in its own words. */
+export function run(command, args, options = {}) {
+  const { status, error, stdout, stderr } = spawnSync(command, args, { encoding: 'utf8', maxBuffer: 1 << 28, ...options });
+  if (error) throw error;
+  if (status !== 0) throw new Error(`the compiler refused:\n${stderr.trim().slice(0, 8000)}`);
+  if (stderr.trim()) console.error(stderr.trimEnd());
+  return stdout;
+}
+
 /** Compiles and links `sources` (C files or static libraries) into a `.fj` program. */
 export function compile(zig, { sources, include = [], flags = [], runtime = true }) {
   const work = mkdtempSync(join(tmpdir(), 'fj-'));
   try {
     const elf = join(work, 'program.elf');
     const cache = join(ROOT, '.toolchain/cache');
-    execFileSync(
+    run(
       zig,
       [
         'cc', ...FLAGS, ...(runtime ? [`-I${join(RUNTIME, 'include')}`, `-I${RUNTIME}`] : []),
         ...include.map((folder) => `-I${folder}`), ...flags,
         ...(runtime ? ['runtime.c', 'libc.c', 'numbers.c'].map((file) => join(RUNTIME, file)) : []), ...sources, '-o', elf,
       ],
-      { stdio: 'inherit', env: { ...process.env, ZIG_GLOBAL_CACHE_DIR: cache, ZIG_LOCAL_CACHE_DIR: cache } },
+      { env: { ...process.env, ZIG_GLOBAL_CACHE_DIR: cache, ZIG_LOCAL_CACHE_DIR: cache } },
     );
     return packElf(readFileSync(elf));
-  } catch (error) {
-    // The compiler has already said what is wrong.
-    if (error.status) throw new Error(`the compiler refused ${sources.join(', ')}`);
-    throw error;
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

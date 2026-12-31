@@ -3,7 +3,7 @@
 // on the Stellar test network. "node fj.mjs" alone prints the help.
 import { parseArgs } from 'node:util';
 
-import { accounts, accept, cancel, claim, contest, open, release, settle, show } from './cli/pacts.mjs';
+import { accounts, accept, cancel, claim, contest, open, release, sent, settle, show } from './cli/pacts.mjs';
 import { build, compare, hunt } from './cli/programs.mjs';
 import { watch } from './cli/watch.mjs';
 
@@ -11,11 +11,13 @@ const HELP = `
   Two programs that should do the same thing. Do they?
 
   On this computer
-    build ADAPTER.c LIBRARY.c… -o NAME.fj     compile for the machine of the contract
-          [-I folder] [-D NAME]               (the C compiler is downloaded the first time)
+    build ADAPTER.c LIBRARY… -o NAME.fj       compile for the machine of the contract: C files, and for
+          [-I folder] [-D NAME]               Rust a .rs file or a Cargo.toml (the C compiler is
+                                              downloaded the first time, Rust must be there already)
     compare ORIGINAL REWRITE INPUT            what the contract would rule on one input
     hunt ORIGINAL REWRITE EXAMPLE…            look for an input that separates them
-          [--seconds 60] [-o find.bin]
+          [--seconds 60] [-o find.bin]        EXAMPLE: inputs they understand, or finds of before
+          [--seed 7] [--fail]                 the same search again; exit code 1 if they differ
 
   On the Stellar test network
     open ORIGINAL REWRITE                     lock money on "these two are the same"
@@ -39,6 +41,10 @@ const HELP = `
 
   INPUT and EXAMPLE are the name of a file, or the text itself, or hex:00ff12.
   Every network command takes [--as NAME] to act as another test account, and [--contract C…].
+  open, accept and claim take [--dry]: say what would be sent, and stop.
+  Every command takes [--json]: one JSON object on the standard output, the rest on the other.
+
+  For coding agents, the same as MCP tools: node mcp.mjs, see the README.
 `;
 
 const COMMANDS = { build, compare, hunt, open, accept, claim, show, settle, contest, watch, release, cancel, accounts };
@@ -47,19 +53,26 @@ const OPTIONS = {
   define: { type: 'string', short: 'D', multiple: true }, seconds: { type: 'string' }, amount: { type: 'string' },
   share: { type: 'string' }, days: { type: 'string' }, author: { type: 'string' }, token: { type: 'string' },
   about: { type: 'string' }, memory: { type: 'string' }, bond: { type: 'string' }, contest: { type: 'string' },
-  minutes: { type: 'string' }, example: { type: 'string', multiple: true }, as: { type: 'string' }, contract: { type: 'string' }, help: { type: 'boolean', short: 'h' },
+  minutes: { type: 'string' }, seed: { type: 'string' }, fail: { type: 'boolean' }, json: { type: 'boolean' },
+  dry: { type: 'boolean' }, plan: { type: 'string' }, 'no-wait': { type: 'boolean' }, example: { type: 'string', multiple: true },
+  as: { type: 'string' }, contract: { type: 'string' }, help: { type: 'boolean', short: 'h' },
 };
 
 const [name, ...rest] = process.argv.slice(2);
+let json = false;
 try {
   const { values, positionals } = parseArgs({ args: rest, options: OPTIONS, allowPositionals: true });
   if (values.help || !Object.hasOwn(COMMANDS, name ?? '')) {
     console.log(HELP);
     process.exitCode = !name || values.help || ['help', '--help', '-h'].includes(name) ? 0 : 1;
   } else {
-    await COMMANDS[name](positionals, values);
+    json = values.json;
+    if (json) console.log = console.error;
+    const result = await COMMANDS[name](positionals, values);
+    if (json) process.stdout.write(`${JSON.stringify({ ...result, ...(sent.length && { transactions: sent }) })}\n`);
   }
 } catch (error) {
+  if (json) process.stdout.write(`${JSON.stringify({ error: error.message, ...(sent.length && { transactions: sent }) })}\n`);
   console.error(`\n  ${error.reason ? `Refused by the contract. ${error.message}` : error.message}\n`);
   process.exitCode = 1;
 }

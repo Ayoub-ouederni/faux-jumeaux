@@ -1,0 +1,45 @@
+# Hunts for a difference each time a rewrite changes. The corrected port of giflib must hold; the published one must be
+# caught, or the hunt is worth nothing. To do the same in your project, copy template/hunt.yml.
+name: Hunt
+on:
+  push:
+    paths: &paths
+      - programs/adapters/**
+      - programs/runtime/**
+      - programs/rust/**
+      - programs/third_party/giflib**
+      - programs/*.mjs
+      - crates/machine/**
+      - js/**
+      - cli/**
+      - action.yml
+      - .github/workflows/hunt.yml
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  giflib:
+    name: giflib-rs, ${{ matrix.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [fixed, published]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./
+        id: twins
+        continue-on-error: ${{ matrix.version == 'published' }}
+        with:
+          adapter: programs/adapters/gif.c
+          original: programs/third_party/giflib-6.1.3/dgif_lib.c programs/third_party/giflib-6.1.3/gifalloc.c programs/third_party/giflib-6.1.3/gif_err.c programs/third_party/giflib-6.1.3/gif_font.c programs/third_party/giflib-6.1.3/gif_hash.c programs/third_party/giflib-6.1.3/openbsd-reallocarray.c
+          rewrite: programs/rust/${{ matrix.version }}/Cargo.toml
+          include: programs/third_party/giflib-6.1.3
+          examples: tests/inputs/treescap.gif tests/inputs/gifgrid.gif tests/inputs/x-trans.gif
+      - name: The published version must be caught
+        if: matrix.version == 'published'
+        run: test "${{ steps.twins.outputs.found }}" = true
