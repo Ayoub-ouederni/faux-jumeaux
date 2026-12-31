@@ -181,7 +181,8 @@ fn programs_that_wander_through_memory_are_cut_by_pages() {
 
 /// Where a run is cut, and what its fingerprints are, is part of the rules: with another cut, nobody could check
 /// a claim made under the present ones. If this test fails, the contract must be deployed again and the pacts
-/// that are open must be left to the old one.
+/// that are open must be left to the old one. The only other reason is a new gif-published.fj: put the former one
+/// back, and see the test pass, before changing the number below.
 #[test]
 fn the_cuts_and_the_fingerprints_never_change() {
     let mut everything = vec![];
@@ -198,7 +199,7 @@ fn the_cuts_and_the_fingerprints_never_change() {
         add(&file, &input);
     }
     let hash: String = Sha.sha256(&everything).iter().map(|byte| format!("{byte:02x}")).collect();
-    assert_eq!(hash, "8f4ac7fc1968e590a090401bff4efb53d524dee9c97b57b2f8517e910594f344");
+    assert_eq!(hash, "1b75e93a00d1a5f52996ad56c2af4698cda5a5aa5fc70ff5b81d4e41c718774c");
 }
 
 #[test]
