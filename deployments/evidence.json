@@ -4,20 +4,20 @@
     {
       "what": "A GIF of 100 by 100 pixels, decoded by both programs inside one transaction",
       "shows": "Same",
-      "tx": "c0bf06cc495a8bd87303f888e9c4bd5be8cbf61bd1f0f20001a650a00e9745f4",
-      "instructions": 264976172
+      "tx": "79f6537e628c05a5dfc9aab4d61c5677d7f1b10f0fdc8024ed72ec92b5888b5b",
+      "instructions": 265018329
     },
     {
       "what": "A GIF of 320 by 200 pixels, judged over several transactions; this is the last",
       "shows": "Same",
-      "tx": "b7dbbc24453f79e791476cab1b6d31966927cfc201ee2cdd1326ef4670fb3107",
-      "instructions": 65480440
+      "tx": "a2924c275439ec41b81a033726218104ba301332a6271d694d859b38467d42e2",
+      "instructions": 65495125
     },
     {
       "what": "A GIF with a strange version number",
       "shows": "DifferentOutput",
-      "tx": "29ce4cc191bd20c065399e98e3802f243026773e02c04d41cd78d37a958dcd46",
-      "instructions": 20009632
+      "tx": "530f5a12b24003cae8fda238fdac9c39ebfa937701c8327694a9f3dde1595d7f",
+      "instructions": 20025864
     },
     {
       "what": "A pact in USDC: the client locks 10",
@@ -28,7 +28,7 @@
     {
       "what": "A pact with a memory clause: the rewrite needs 3.5 times the memory, and the parties agreed on 2",
       "shows": "RewriteTooHungry",
-      "tx": "db409fe618a56f20f5671c752301c859cb48dfc56dbcd57c2aad8e9b94b1f79f",
+      "tx": "c2fed52e6ea6c627f2fca19a9642cfc77c9d3f3adb46588b7baab5d669d2a3a4",
       "instructions": 3916841,
       "input": "poster.gif"
     },
@@ -47,67 +47,67 @@
     {
       "what": "Cheat: Be paid twice",
       "shows": "AlreadyPaid",
-      "tx": "b5fc6259c55eb19c5443a729402753b9580dece356b5daa4704c0403b5a21f55"
+      "tx": "fa55f6b12dff70b0fe8c972cbce8ee058918d391e5e10cb591642b39012e628e"
     },
     {
       "what": "Cheat: Become another program",
       "shows": "RewriteCrashed",
-      "tx": "999d16dba62d7d44057fb8553a96c2c31738808e7ac42198df3f9f2acaae2051",
+      "tx": "cc4a754d32448d7e9b94852a3ed3c2f558af5310aba6388860d6eb52e51e8dba",
       "instructions": 3882081
     },
     {
       "what": "Cheat: Claim a difference that is not there",
       "shows": "Same",
-      "tx": "2c4508f380f2834ca627f960b9b89e5db311e859c6c0b04ea8fe01ace301d16f"
+      "tx": "894ea230b4dc93b76e79f7b154137411d8d8ab5322a2916c4e101e6dedf94fe1"
     },
     {
       "what": "Cheat: Copy somebody else’s claim",
       "shows": "NoSuchCommitment",
-      "tx": "141dfc088db14aa1062583ad8b5dd48274ab21d57c649b601a0bb7a1fecca4f6"
+      "tx": "f374fcd1c0e83d59a0c04c07ec86b9291bbe0b79dc494eedefefd06eb13b093b"
     },
     {
       "what": "Cheat: Leave with the money (the author)",
       "shows": "TooEarlyToRelease",
-      "tx": "b8948ff38fc16e99e2c4dc65e8b6e529aada7d7e6630b562a3a8cc6e8bd19ea4"
+      "tx": "2323a786e9c2d0c8b269d14e162247c74daefe2d97035c1bd76b32f7b03045e5"
     },
     {
       "what": "Cheat: Look over the wall",
       "shows": "RewriteCrashed",
-      "tx": "3fa393e19075b985cdac4ffd7ef8b12979b74e13ddf1d8940fc1ba48b490f5dc",
+      "tx": "dd0d9800b268345329a6b4de8d30669c654fb33da511d6908e3f295471b10cc7",
       "instructions": 3882096
     },
     {
       "what": "Cheat: Never answer",
       "shows": "RewriteTooSlow",
-      "tx": "53937e809277c7f7ca7ab82aa4a941482e658605bec1a10e8eff951ace626147",
+      "tx": "4c8d111e86d206bdc61996baaed790ba728d7f27b8c973b424b4f0a6f4055fc4",
       "instructions": 51298712
     },
     {
       "what": "Cheat: Open the envelope at once",
       "shows": "RevealTooEarly",
-      "tx": "c106d97756c4c31669af7daaf60ccbd419f37e3e10e658bcc4933a24378a66dc"
+      "tx": "39336935b0e97566c2e598bf35f74ea511dc1e176d73bd609f75870b45dad78c"
     },
     {
       "what": "Cheat: Say it does not count",
       "shows": "RewriteCrashed",
-      "tx": "b41ccdbac2ee8593d3218638b38a29a2d53b8394e4db7f48c6b0cdc5e53f65df",
+      "tx": "9ab6e025f45c256b70b119cd990505f5847cbbb817a3fe3dd3428e664b5b2112",
       "instructions": 3900360
     },
     {
       "what": "Cheat: Send a giant",
       "shows": "OriginalOutOfMemory",
-      "tx": "85315a87228870a16bbc5649da5f1cc70aeac0a7dcccf956f00eb9f86cd04534",
-      "instructions": 14606570
+      "tx": "aca419c0d252b9a1ed53c9f2370940fdd96a07765d7b70046a9ba3bcefafd02c",
+      "instructions": 14607734
     },
     {
       "what": "Cheat: Take the money back (the client)",
       "shows": "PactAlreadyAccepted",
-      "tx": "d017eb05aab8c48e4dd37b85788c71c3d899db84f2f01dae22a1625eab532ae3"
+      "tx": "2e9f19c2b6245798ffeb9785982d9339c9428a9080adff853f2d4684da9116d2"
     },
     {
       "what": "Cheat: Use a claim made for another pact",
       "shows": "NoSuchCommitment",
-      "tx": "d5caecdb04171216191b144506eea4f53548824585c1874040aa7833981e6232"
+      "tx": "8dab85d322cdda6d2739a83099a05ed97a8896778946ccca2f9775c91c351b1a"
     },
     {
       "what": "Line-up: cJSON and its rewrite number 1 (By hand, thesis author), on 1e",
@@ -268,8 +268,8 @@
     {
       "what": "The memory clause: the hunter gets 50 XLM",
       "shows": "long_settle",
-      "tx": "ba50637cfe082282ecf86f0062ee9e4c99b1cdbb9bf1cec093056f9f8170c86c",
-      "instructions": 4155231
+      "tx": "720b82df3859a3ca5557918bc2c9a3bbf2b3a0143487652bd720ecdc900483d8",
+      "instructions": 4156693
     },
     {
       "what": "The same rectangle against the corrected rewrite",
@@ -280,29 +280,29 @@
     {
       "what": "The thief: a true difference has to wait for an earlier claim",
       "shows": "DifferentOutput",
-      "tx": "5d64ba972ea65d6da1f3b0bc98aff108fd9740c40501f6cbbbccd37178e65a43"
+      "tx": "4d7d98ca5260d8689b74536ee26d396ec91febf2374450c8bd29f6deca7591d6"
     },
     {
       "what": "The thief: that claim was a lie; the hunter proves it, and gets half of the bond",
       "shows": "FalseSlice",
-      "tx": "7c0431ca519b133a5c5e0accaa84bdc1ba848d82e73dea642ebfd0933063dce6",
+      "tx": "36f8895cb44a431604ca539035cab5d6c5e05a3f0ff730abab380826cef57a94",
       "input": "poster.gif"
     },
     {
       "what": "The thief: the hunter who told the truth gets 50 XLM, and the other half of the bond",
       "shows": "settle",
-      "tx": "e95435741a0490fd14b82843d9e92c3b18246ffb1ec7ec4ccbe262b124d089d9"
+      "tx": "ee4e66f4ca000e88901d66af8275c1992e38b08c673b382756b158e94f130f03"
     },
     {
       "what": "The watchman: it checks the claim of a liar, and proves it false",
       "shows": "FalseSlice",
-      "tx": "16408cad443c1fb2463eab9c58587351bbd41d1aa7b1838bd9655e7579119788",
+      "tx": "412bb3a4e04aa251894de0455b0d04359e4df97a67423a23eb00b17561b1c211",
       "input": "film.bin"
     },
     {
       "what": "The watchman: nobody helps it, and it finds a difference between the two GIF decoders",
-      "shows": "RewriteTooSlow",
-      "tx": "fdcf09332136311db302415ce643cb92d85fb9311527ea563d3e09c8c63bd1a6"
+      "shows": "DifferentOutput",
+      "tx": "b0c881ef5e59243b36db2a02839360a34fc081016b25fd5c9e4329300ba0da52"
     }
   ]
 }

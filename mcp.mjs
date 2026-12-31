@@ -207,9 +207,18 @@ const form = (plan) => ({
   },
 });
 
+/** Nobody was asked: the person can still do it themselves. */
+const byHand = (command, plan, why) => say({
+  sent: false,
+  summary: `${why}, so nothing was sent. Show the person what would be sent and the command, and let them type it. Do not run it yourself.`,
+  would_send: plan.message, command: typed(line(command)),
+});
+
 /** Sends what was shown to the person, if they said yes. `plan` makes fj.mjs refuse if anything has changed since. */
 async function conclude({ command, plan }, answer, { onNews }) {
-  if (answer?.action !== 'accept' || answer.content?.send !== true) {
+  // Closed without a choice, or never shown: some applications say they have dialogs even when nobody is there.
+  if (!answer || answer.action === 'cancel') return byHand(command, plan, 'The dialog was closed without an answer, or could not be shown');
+  if (answer.action !== 'accept' || answer.content?.send !== true) {
     return say({ sent: false, summary: 'The person did not say yes. Nothing was sent. Do not try again unless they ask.' });
   }
   // Not cancelled half way: a transaction that has left cannot be called back.
@@ -242,11 +251,7 @@ async function call({ name, arguments: given = {}, inputResponses, requestState 
       return { resultType: 'input_required', inputRequests: { send: { method: 'elicitation/create', params: form(plan) } }, requestState: state };
     }
     if (ask) return await conclude({ command, plan }, await ask(form(plan), signal), { onNews });
-    return say({
-      sent: false,
-      summary: 'This application cannot ask the person, so nothing was sent. Show them what would be sent and the command, and let them type it. Do not run it yourself.',
-      would_send: plan.message, command: typed(line(command)),
-    });
+    return byHand(command, plan, 'This application cannot ask the person');
   } catch (error) {
     if (signal.aborted) throw error;
     return say(error.message, true);

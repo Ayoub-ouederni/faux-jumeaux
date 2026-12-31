@@ -110,21 +110,21 @@ running exactly [`js/contract.wasm`](js/contract.wasm). It has no owner and cann
 | A rectangle inside the picture | [`Same`](https://stellar.expert/explorer/testnet/tx/1298855caf1ab1601f8fa7e330dc03347dc1093cc4286e32abfa42c0f2c360a4) |
 | A rectangle that sticks out: 50 XLM to the finder, 50 back to the client | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/51e5fe5f87104c5804c4e5ad186a10d3b9d0444e555f381af1f827609fcdc543) |
 | The same one, against the corrected port | [`Same`](https://stellar.expert/explorer/testnet/tx/4913086f01916f3df7d5434a297d2ef93e8e9cd23b170f69266b6c3c511a7b82) |
-| A GIF of 100 × 100 pixels, decoded twice in one transaction (265 million of the 400 million instructions allowed) | [`Same`](https://stellar.expert/explorer/testnet/tx/c0bf06cc495a8bd87303f888e9c4bd5be8cbf61bd1f0f20001a650a00e9745f4) |
-| A GIF of 320 × 200 pixels, judged over several transactions; this is the last | [`Same`](https://stellar.expert/explorer/testnet/tx/b7dbbc24453f79e791476cab1b6d31966927cfc201ee2cdd1326ef4670fb3107) |
+| A GIF of 100 × 100 pixels, decoded twice in one transaction (265 million of the 400 million instructions allowed) | [`Same`](https://stellar.expert/explorer/testnet/tx/79f6537e628c05a5dfc9aab4d61c5677d7f1b10f0fdc8024ed72ec92b5888b5b) |
+| A GIF of 320 × 200 pixels, judged over several transactions; this is the last | [`Same`](https://stellar.expert/explorer/testnet/tx/a2924c275439ec41b81a033726218104ba301332a6271d694d859b38467d42e2) |
 | A finder who cannot receive USDC yet wins 5: the contract keeps them in their name | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/62d49ab5d60e773decf7fc6105971322447737a6d1c18856829713d3738a8ec0), then [collected](https://stellar.expert/explorer/testnet/tx/b3e3d2be13183b25411c34a669125499771ef21ae9ec7e6b6b95e4a083f20620) |
 | cJSON and one of its ten rewrites, on `1e400`: 5 XLM to the finder. The nine others were paid for too | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/dc4c28ac365572ee37b6a1ae4ede7baedae418b0ad116e05c76bed8d06c7a7d6) |
 | Nobody separated jsmn from jsmn-rs in time: the author gets the 100 XLM | [`release`](https://stellar.expert/explorer/testnet/tx/789eee45d9fdbb2509d4335b9526273a488d906d8a4bb8ed7bf072dccb4ce3cb) |
 | A film: 1.16 billion steps, 2,296 fingerprints, 20 XLM put down. Nobody could prove the claim false, and the finder got 50 XLM | [`DifferentOutput`](https://stellar.expert/explorer/testnet/tx/0a443c82cc3b7f41e7c857707633ef284b22d36d63e1406582a2a759feb3e5f9), then [paid](https://stellar.expert/explorer/testnet/tx/a190082b458ede401dd36a7717b8109f14cfad3e2a805d310d96bdf8e06d8320) |
 | Somebody doubts a slice of it; the contract replays that slice | [it was true](https://stellar.expert/explorer/testnet/tx/208c9d23c6b619b74584dd04580f2a63d5fb9ec9a0387a6987c9b6ba89dce26f) |
 | A liar claims that the corrected port differs too | [it was false](https://stellar.expert/explorer/testnet/tx/f65077db812df8adbc7948eb1f0eaf93d2c336699fe5978cc563f6572795a5ae): the 20 XLM are lost |
-| Somebody lies in a claim to take the prize from whoever comes next. The next finder has to wait, and looks at it | [it was false](https://stellar.expert/explorer/testnet/tx/7c0431ca519b133a5c5e0accaa84bdc1ba848d82e73dea642ebfd0933063dce6): the finder gets half of the bond, then [the prize and the other half](https://stellar.expert/explorer/testnet/tx/e95435741a0490fd14b82843d9e92c3b18246ffb1ec7ec4ccbe262b124d089d9) |
-| A port that needs 3.5 times the memory of the original, in a pact that allows twice | [paid](https://stellar.expert/explorer/testnet/tx/ba50637cfe082282ecf86f0062ee9e4c99b1cdbb9bf1cec093056f9f8170c86c) |
-| A rewrite that never answers | [`RewriteTooSlow`](https://stellar.expert/explorer/testnet/tx/53937e809277c7f7ca7ab82aa4a941482e658605bec1a10e8eff951ace626147) |
-| A rewrite that replaces its own code | [`RewriteCrashed`](https://stellar.expert/explorer/testnet/tx/999d16dba62d7d44057fb8553a96c2c31738808e7ac42198df3f9f2acaae2051) |
-| A file of 48 bytes that announces 400 million pixels, to fake a difference | [`OriginalOutOfMemory`](https://stellar.expert/explorer/testnet/tx/85315a87228870a16bbc5649da5f1cc70aeac0a7dcccf956f00eb9f86cd04534) |
-| A claim copied from somebody else | [`NoSuchCommitment`](https://stellar.expert/explorer/testnet/tx/141dfc088db14aa1062583ad8b5dd48274ab21d57c649b601a0bb7a1fecca4f6) |
-| The same difference, claimed twice | [`AlreadyPaid`](https://stellar.expert/explorer/testnet/tx/b5fc6259c55eb19c5443a729402753b9580dece356b5daa4704c0403b5a21f55) |
+| Somebody lies in a claim to take the prize from whoever comes next. The next finder has to wait, and looks at it | [it was false](https://stellar.expert/explorer/testnet/tx/36f8895cb44a431604ca539035cab5d6c5e05a3f0ff730abab380826cef57a94): the finder gets half of the bond, then [the prize and the other half](https://stellar.expert/explorer/testnet/tx/ee4e66f4ca000e88901d66af8275c1992e38b08c673b382756b158e94f130f03) |
+| A port that needs 3.5 times the memory of the original, in a pact that allows twice | [paid](https://stellar.expert/explorer/testnet/tx/720b82df3859a3ca5557918bc2c9a3bbf2b3a0143487652bd720ecdc900483d8) |
+| A rewrite that never answers | [`RewriteTooSlow`](https://stellar.expert/explorer/testnet/tx/4c8d111e86d206bdc61996baaed790ba728d7f27b8c973b424b4f0a6f4055fc4) |
+| A rewrite that replaces its own code | [`RewriteCrashed`](https://stellar.expert/explorer/testnet/tx/cc4a754d32448d7e9b94852a3ed3c2f558af5310aba6388860d6eb52e51e8dba) |
+| A file of 48 bytes that announces 400 million pixels, to fake a difference | [`OriginalOutOfMemory`](https://stellar.expert/explorer/testnet/tx/aca419c0d252b9a1ed53c9f2370940fdd96a07765d7b70046a9ba3bcefafd02c) |
+| A claim copied from somebody else | [`NoSuchCommitment`](https://stellar.expert/explorer/testnet/tx/f374fcd1c0e83d59a0c04c07ec86b9291bbe0b79dc494eedefefd06eb13b093b) |
+| The same difference, claimed twice | [`AlreadyPaid`](https://stellar.expert/explorer/testnet/tx/fa55f6b12dff70b0fe8c972cbce8ee058918d391e5e10cb591642b39012e628e) |
 
 A verdict, even "no", is recorded by a transaction that succeeds. A call that breaks a rule fails, and the details of the
 transaction give the number of the error: 32 is `NoSuchCommitment`, 23 is `AlreadyPaid`, and
@@ -235,9 +235,9 @@ node fj.mjs watch
 It listens to the contract and hunts in every open pact, starting from the words it finds inside the two programs. It
 claims the differences it meets, checks the long claims of others and contests the false ones. Left alone for a minute
 and a half with two pacts on the test network, it [won the
-first](https://stellar.expert/explorer/testnet/tx/fdcf09332136311db302415ce643cb92d85fb9311527ea563d3e09c8c63bd1a6) and
+first](https://stellar.expert/explorer/testnet/tx/b0c881ef5e59243b36db2a02839360a34fc081016b25fd5c9e4329300ba0da52) and
 [caught a
-liar](https://stellar.expert/explorer/testnet/tx/16408cad443c1fb2463eab9c58587351bbd41d1aa7b1838bd9655e7579119788) in
+liar](https://stellar.expert/explorer/testnet/tx/412bb3a4e04aa251894de0455b0d04359e4df97a67423a23eb00b17561b1c211) in
 the second.
 
 ## While an AI rewrites the code
