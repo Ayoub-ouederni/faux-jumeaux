@@ -2,10 +2,12 @@
  *
  * Input: a GIF file. Output: version, error, screen, palettes, images, extensions, pixels.
  *
- * Two differences are deliberate in giflib-rs, so they are left out from the start:
+ * Three differences are deliberate in giflib-rs, so they are left out from the start:
  * - images with a zero dimension, which its README lists under "Known Differentials";
+ * - images of more than INT_MAX pixels, on the same list: giflib refuses them without saying why, giflib-rs says it;
  * - the background colour, which it clamps into the palette (see GOOGLE MODIFICATION in its source).
  */
+#include <limits.h>
 #include <stdlib.h>
 
 #include "fj.h"
@@ -46,6 +48,10 @@ static void write_image(const SavedImage *image) {
     fj_write_int(-1);
 }
 
+static int out_of_scope(const GifImageDesc *place) {
+  return place->Width <= 0 || place->Height <= 0 || place->Width > INT_MAX / place->Height;
+}
+
 int main(void) {
   int error = 0;
   GifFileType *gif = DGifOpen(NULL, read_input, &error);
@@ -54,14 +60,12 @@ int main(void) {
     return 1;
   }
   /* DGifSlurp drops the image it refuses, but `Image` keeps the last header it read.
-   * It starts at 1x1 here, so that a zero can only come from the file. */
+   * It starts at 1x1 here, so that a size left out can only come from the file. */
   gif->Image.Width = gif->Image.Height = 1;
   int ok = DGifSlurp(gif);
-  if (gif->Image.Width <= 0 || gif->Image.Height <= 0) fj_out_of_scope();
-  for (int i = 0; i < gif->ImageCount; i++) {
-    const GifImageDesc *place = &gif->SavedImages[i].ImageDesc;
-    if (place->Width <= 0 || place->Height <= 0) fj_out_of_scope();
-  }
+  if (out_of_scope(&gif->Image)) fj_out_of_scope();
+  for (int i = 0; i < gif->ImageCount; i++)
+    if (out_of_scope(&gif->SavedImages[i].ImageDesc)) fj_out_of_scope();
 
   fj_write(DGifGetGifVersion(gif), 6);
   fj_write_int(ok);

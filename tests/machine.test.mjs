@@ -42,6 +42,7 @@ test('the programs of the demo are ruled as expected', async () => {
     ['gif-original', 'gif-fixed', 'strange-version.gif', 'Same'],
     ['gif-original', 'gif-published', 'x-trans.gif', 'Same'],
     ['gif-original', 'gif-published', 'zero-width.gif', 'OutOfScope'],
+    ['gif-original', 'gif-fixed', 'too-many-pixels.gif', 'OutOfScope'],
     ['gif-original', 'gif-published', 'porsche.gif', 'NeedsTrial'],
   ]) {
     const bench = await benchFor(original, rewrite);

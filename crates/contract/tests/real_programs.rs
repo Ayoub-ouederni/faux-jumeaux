@@ -99,6 +99,7 @@ fn price() {
 fn deliberate_differences_are_out_of_the_comparison() {
     let world = World::compiled();
     duel(&world, "gif-original", "gif-fixed", &input("zero-width.gif"), Verdict::OutOfScope);
+    duel(&world, "gif-original", "gif-fixed", &input("too-many-pixels.gif"), Verdict::OutOfScope);
     duel(&world, "gif-original", "gif-fixed", &input("background-outside-palette.gif"), Verdict::Same);
 }
 
