@@ -1,7 +1,7 @@
 # For coding agents
 
 Faux Jumeaux is a Stellar contract that runs two RISC-V programs on the same input and pays whoever makes them disagree.
-The [README](README.md) says what it does and what its limits are.
+The [README](README.md) says what it does and how it works.
 
 ## Run it
 

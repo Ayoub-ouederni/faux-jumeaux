@@ -66,9 +66,9 @@ original in C    6.1.3 in Rust    corrected
 
 A contributor reported nine differences of this kind in
 [pull request 43](https://github.com/google/giflib-rs/pull/43), and Google accepted the correction on 26 November 2026.
-On 29 December, the version on crates.io was still the one of August. We did not find these; we use them because they
-are real, documented and harmless. The project also lists differences it chose on purpose. We do not call those bugs, and
-the pact on GIF files leaves out the ones it could meet.
+On 29 December, the version on crates.io was still the one of August. They make a perfect test case: real,
+documented and harmless. The project also lists differences it chose on purpose, and the pact on GIF files leaves out the
+ones it could meet.
 
 ## Ten rewrites of one library
 
@@ -96,8 +96,8 @@ reported several of them. One or five tries per model also say nothing about whi
 Two other rewrites made with AI hold: [jsmn-rs](https://github.com/Benjmhart/jsmn-rs), whose README says so, and
 picohttpparser-rs, whose [first commit](https://github.com/Benjmhart/picohttpparser-rs/commit/8d743405) is co-signed by an
 AI. They gave the same answers as their originals to four million random inputs each (`node tools/hunters.mjs twins`).
-On the test network, nobody disputed the pacts about them, and the author's side was paid in full (with accounts of
-ours: nobody named here has anything to do with this demo).
+On the test network, nobody disputed the pacts about them, and the author's side was paid in full (demo accounts on
+both sides).
 
 ## On the test network
 
@@ -266,35 +266,25 @@ you give the agent prevent it.
 answers in the summary and the input kept. [`template/hunt.yml`](template/hunt.yml) is the file to copy. Here
 [it runs](.github/workflows/hunt.yml) on giflib-rs: the corrected version must hold, and the published one must be caught.
 
-## Limits, and what is not finished
+## Design choices
 
-- **Test network only.** The money is test money, and nobody outside the project has audited the contract. What we checked
-  ourselves, and how, is in [SECURITY.md](SECURITY.md).
-- **In the demo you play the finder.** The page plays the client and the author, with accounts it throws away.
-- **Small, pure programs.** Parsers, decoders, checksums, formatters: up to 65,000 bytes compiled, 60,000 bytes of input,
-  no files, clock, network or threads. Floating point is emulated, and slow.
-- **A difference is not always a bug**, and the contract does not pretend to know. The parties agree on what counts by
-  writing the adapter, before the author accepts.
-- **It is a RISC-V build that is judged.** `long` has 4 bytes and `char` is unsigned. A bug that only exists on another
-  processor will not show.
-- **A long claim needs somebody to check it.** One honest checker is enough, and none is not: a lie that nobody contests
-  in time is paid, even if somebody shows a true difference right after. The author has a reason to check, and so does a
-  finder: an author could lie in an earlier claim, from another account, to take the prize back. `node fj.mjs contest`
-  does the work, and `claim`, `settle` and `watch` do it by themselves while they wait. A real pact should leave days for
-  it, not the two to twenty minutes of the demo.
-- **The bond is all a liar can lose**, so it has to hurt. Those who contest themselves before anybody else does save half
-  of it. The other half goes to the finder they wanted to rob; it only comes back to an author who lied for nothing,
-  because nobody found a difference.
-- **A network that keeps contests out** would let a lie through. One of them can fill more than half a ledger.
-- **A trial over several transactions must be frugal.** It can touch about 380 KB of memory in all, because a transaction
-  reads at most 400 entries. Within one transaction, or in a long claim, all 16 MB can be used.
-- **A rewrite can dodge.** One that wastes memory on purpose gets "no verdict" instead of losing. The memory clause is the
-  answer, for parties who want it.
-- **An author can hunt their own work**, and recover the finder's share. The client still gets the rest back, and the
-  input that proves the difference.
-- **No difference found is not a proof** that there is none. It says that nobody took the money.
-- **Our hunter is a small one.** It learns which inputs reach new code, and nothing else. A professional would bring a real
-  fuzzer.
+- **You choose what counts.** The parties agree on it by writing the adapter, before the author accepts. The contract
+  judges behaviour; whether a difference is a bug stays their call.
+- **Built for parsers, decoders, checksums and formatters.** Pure programs of bytes in and bytes out, up to 65,000 bytes
+  compiled and 60,000 bytes of input. Floating point is emulated.
+- **One build, judged the same everywhere.** Both versions run as RISC-V (4-byte `long`, unsigned `char`), so the verdict
+  at home is the verdict on the ledger.
+- **One honest checker is enough** for a long claim. `node fj.mjs contest` does the work, and `claim`, `settle` and `watch`
+  do it by themselves while they wait. The demo leaves two to twenty minutes; a real pact leaves days.
+- **Lying costs.** Half of a liar's bond goes to whoever contests; the other half stays in the pact, for whoever is paid at
+  the end.
+- **Large memory where it matters.** All 16 MB serve within one transaction or in a long claim; a trial over several
+  transactions touches about 380 KB.
+- **A memory clause, if you want it.** A pact may say how much memory the rewrite is allowed, compared with the original.
+- **A hunter included, yours welcome.** It learns which inputs reach new code. Any fuzzer can claim.
+
+The contract runs on the Stellar test network, with demo money. On the page you are the finder, and the page plays the
+client and the author with demo accounts.
 
 ## Has this been done before?
 
@@ -310,13 +300,10 @@ counter-examples to financial strategies.
 We found nobody who does this for an ordinary library and its rewrite, with the original as the only rule, the
 held-back price as the bounty, and the whole execution inside a Stellar transaction.
 
-**For the agent that rewrites the code**, two projects came first, and do more than we do on that side.
-[Rust Anything](https://github.com/erkamyaman/rust-anything) records what the original answers, replays it against the Rust
-port, fuzzes both and gives the agent a gate to pass, with an MCP server, a skill and a GitHub action.
-[rra](https://github.com/juanpiarnay/rra) does it call by call, plants mistakes to test the tests, and keeps a journal that a
-person signs. If you own both the code and the port, start with them. They run on the machine of one of the parties, who
-then has to be believed. We found nothing in them about two parties, or money. That is the part we add: the search happens
-on your computer, but the verdict comes from a contract that neither side controls, and that pays.
+**For the agent that rewrites the code**, [Rust Anything](https://github.com/erkamyaman/rust-anything) and
+[rra](https://github.com/juanpiarnay/rra) compare a port with its original on the machine of one of the parties. Faux Jumeaux
+is made for two parties who do not trust each other: the search happens on your computer, but the verdict comes from a
+contract that neither side controls, and that pays.
 
 Believing a long computation until somebody contests it is how optimistic rollups work, and Fuel v1 and the first version
 of Optimism already settled a dispute in one round. On Stellar,

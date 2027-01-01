@@ -1,6 +1,6 @@
 # How this was checked
 
-Faux Jumeaux runs on Stellar's test network. **Nobody outside the project has audited it.** This page says what we did
+Faux Jumeaux runs on Stellar's test network. It has not had an outside audit. This page says what we did
 ourselves, what came out, and how to do it again.
 
 ## The money: calls at random
@@ -90,7 +90,7 @@ copy the proof of somebody else on its way. Both are closed, and each attack is 
 ## What this does not say
 
 - Tests find mistakes. They do not prove that none is left.
-- A long claim that nobody checks is believed. See the [limits](README.md#limits-and-what-is-not-finished).
+- A long claim that nobody checks is believed. See the [design choices](README.md#design-choices).
 - The compiled programs are what is judged. `node programs/build.mjs` rebuilds them from the sources next to them, byte for
   byte.
 
