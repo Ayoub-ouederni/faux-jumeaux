@@ -2,6 +2,8 @@
 
 **A Stellar contract that runs two versions of a program on the same input, and pays whoever makes them disagree.**
 
+**[Try it online](https://ayoub-ouederni.github.io/faux-jumeaux/)** (nothing to install, no wallet) · **[Watch the demo video](https://ayoub-ouederni.github.io/faux-jumeaux/demo.mp4)**
+
 An AI rewrote your C library in Rust and every test passes. Does it really behave the same? This contract contains a
 small RISC-V processor. It runs the original and the rewrite itself, inside one transaction. If the answers differ,
 the finder is paid on the spot, out of the part of the price that was held back.
