@@ -288,30 +288,7 @@ answers in the summary and the input kept. [`template/hunt.yml`](template/hunt.y
 The contract runs on the Stellar test network, with demo money. On the page you are the finder, and the page plays the
 client and the author with demo accounts.
 
-## Has this been done before?
-
-The principle has. **[Hydra](https://github.com/IC3Hydra/Hydra)**
-([USENIX Security 2018](https://www.usenix.org/conference/usenixsecurity18/presentation/breindenbach)) runs several
-versions of an Ethereum contract side by side and pays a bounty when they disagree.
-**[Bug Buster](https://github.com/crypto-bug-hunters/bug-buster)** offers bounties on RISC-V programs, on Cartesi's
-rollups. In this hackathon, [peira](https://github.com/pextacy/peira),
-[break-glass](https://github.com/AaroneGeorge/break-glass) and [decoy](https://github.com/capinhoooo/decoy) execute
-attacks on Soroban contracts and pay for them, and [Perihelion](https://github.com/nerain-prakas/Perihelion) replays
-counter-examples to financial strategies.
-
-We found nobody who does this for an ordinary library and its rewrite, with the original as the only rule, the
-held-back price as the bounty, and the whole execution inside a Stellar transaction.
-
-**For the agent that rewrites the code**, [Rust Anything](https://github.com/erkamyaman/rust-anything) and
-[rra](https://github.com/juanpiarnay/rra) compare a port with its original on the machine of one of the parties. Faux Jumeaux
-is made for two parties who do not trust each other: the search happens on your computer, but the verdict comes from a
-contract that neither side controls, and that pays.
-
-Believing a long computation until somebody contests it is how optimistic rollups work, and Fuel v1 and the first version
-of Optimism already settled a dispute in one round. On Stellar,
-**[stellar-chronovdf](https://github.com/PhucPM89/stellar-chronovdf)** has two parties with bonds narrow down a dispute
-about one fixed computation, step by step. Replaying a large slice of any program directly, so that one transaction ends
-the dispute, is something we did not find on Soroban.
+## Why it is built this way
 
 **Why not compile both versions as contracts, and compare?** A transaction that exceeds its budget is cancelled as a
 whole, and no contract can catch that. A rewrite that loops for ever would never get a verdict, nor could a long run be
