@@ -1,0 +1,30 @@
+Faux Jumeaux
+Copyright 2026 the Faux Jumeaux authors. Apache License 2.0, see LICENSE.
+
+This repository also contains the work of others, under their own licences.
+
+programs/third_party/giflib-6.1.3        giflib, by Eric S. Raymond and others. MIT, see COPYING.
+                                         Parts used: the decoder, the colour maps and the text drawing. The pictures
+                                         gifgrid, porsche, treescap and x-trans in tests/inputs come from its pic folder.
+programs/third_party/giflib-rs-6.1.3     giflib-rs as published on crates.io, by Google LLC. MIT, see LICENSE.
+programs/third_party/giflib-rs-d713221   giflib-rs at commit d713221 of its repository. MIT, see LICENSE.
+programs/third_party/safer_cffi-ebc2a72  safer_cffi at commit ebc2a72, by Google LLC. Apache 2.0, see LICENSE.
+programs/third_party/cjson-1.7.19        cJSON, by Dave Gamble and cJSON contributors. MIT, see LICENSE.
+programs/third_party/cjson-rust-porting-bdf7c3d
+                                         Ten rewrites of cJSON in Rust, one by hand and nine by AI, made by Marco Grassi
+                                         for a thesis, at commit bdf7c3d. MIT, see LICENSE.
+programs/third_party/jsmn-1.1.0          jsmn, by Serge Zaitsev. MIT, see LICENSE.
+programs/third_party/jsmn-rs-85c1870     jsmn-rs at commit 85c1870. MIT, see LICENSE.
+programs/third_party/picohttpparser-1.5  picohttpparser, by Kazuho Oku, Tokuhiro Matsuno, Daisuke Murase and Shigeo
+                                         Mitsunari. MIT or Perl, see the head of picohttpparser.c. MIT is used here.
+programs/third_party/picohttpparser-rs-07deb3f
+                                         picohttpparser-rs at commit 07deb3f. MIT, see LICENSE.
+programs/third_party/musl-1.2.5          Parts of musl that read and print numbers, by Rich Felker and others. MIT, see
+                                         COPYRIGHT. Changed to work with 64-bit numbers, as said at the head of each file.
+programs/third_party/riscv-tests         Official RISC-V tests, by the Regents of the University of California.
+                                         BSD, see LICENSE.
+js/vendor/stellar-sdk.mjs                Parts of the Stellar SDK and of its dependencies, see js/vendor/LICENSES.txt.
+web/fonts                                Fonts, see web/fonts/LICENSES.txt.
+
+The compiled programs in programs/built are made from these sources. Faux Jumeaux is not affiliated with Google,
+with the authors of any library or model named here, or with the Stellar Development Foundation.

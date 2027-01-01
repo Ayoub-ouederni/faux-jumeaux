@@ -1,0 +1,308 @@
+{
+  "contract": "CCC4RNSLPZ2MJIFELQ7YX4EHYYMDK3CYZ5SI52RFGYWK6CSLFOSP5MVE",
+  "transactions": [
+    {
+      "what": "A GIF of 100 by 100 pixels, decoded by both programs inside one transaction",
+      "shows": "Same",
+      "tx": "79f6537e628c05a5dfc9aab4d61c5677d7f1b10f0fdc8024ed72ec92b5888b5b",
+      "instructions": 265018329
+    },
+    {
+      "what": "A GIF of 320 by 200 pixels, judged over several transactions; this is the last",
+      "shows": "Same",
+      "tx": "a2924c275439ec41b81a033726218104ba301332a6271d694d859b38467d42e2",
+      "instructions": 65495125
+    },
+    {
+      "what": "A GIF with a strange version number",
+      "shows": "DifferentOutput",
+      "tx": "530f5a12b24003cae8fda238fdac9c39ebfa937701c8327694a9f3dde1595d7f",
+      "instructions": 20025864
+    },
+    {
+      "what": "A pact in USDC: the client locks 10",
+      "shows": "propose",
+      "tx": "bba5b384dd05d51cfc6fa9cdf6b446b3801c51c64eb606182979c3978f225094",
+      "instructions": 3700924
+    },
+    {
+      "what": "A pact with a memory clause: the rewrite needs 3.5 times the memory, and the parties agreed on 2",
+      "shows": "RewriteTooHungry",
+      "tx": "c2fed52e6ea6c627f2fca19a9642cfc77c9d3f3adb46588b7baab5d669d2a3a4",
+      "instructions": 3916841,
+      "input": "poster.gif"
+    },
+    {
+      "what": "A rectangle inside the picture",
+      "shows": "Same",
+      "tx": "1298855caf1ab1601f8fa7e330dc03347dc1093cc4286e32abfa42c0f2c360a4",
+      "instructions": 5643344
+    },
+    {
+      "what": "A rectangle that sticks out: 50 XLM to the hunter, 50 back to the client",
+      "shows": "DifferentOutput",
+      "tx": "51e5fe5f87104c5804c4e5ad186a10d3b9d0444e555f381af1f827609fcdc543",
+      "instructions": 6030116
+    },
+    {
+      "what": "Cheat: Be paid twice",
+      "shows": "AlreadyPaid",
+      "tx": "fa55f6b12dff70b0fe8c972cbce8ee058918d391e5e10cb591642b39012e628e"
+    },
+    {
+      "what": "Cheat: Become another program",
+      "shows": "RewriteCrashed",
+      "tx": "cc4a754d32448d7e9b94852a3ed3c2f558af5310aba6388860d6eb52e51e8dba",
+      "instructions": 3882081
+    },
+    {
+      "what": "Cheat: Claim a difference that is not there",
+      "shows": "Same",
+      "tx": "894ea230b4dc93b76e79f7b154137411d8d8ab5322a2916c4e101e6dedf94fe1"
+    },
+    {
+      "what": "Cheat: Copy somebody else’s claim",
+      "shows": "NoSuchCommitment",
+      "tx": "f374fcd1c0e83d59a0c04c07ec86b9291bbe0b79dc494eedefefd06eb13b093b"
+    },
+    {
+      "what": "Cheat: Leave with the money (the author)",
+      "shows": "TooEarlyToRelease",
+      "tx": "2323a786e9c2d0c8b269d14e162247c74daefe2d97035c1bd76b32f7b03045e5"
+    },
+    {
+      "what": "Cheat: Look over the wall",
+      "shows": "RewriteCrashed",
+      "tx": "dd0d9800b268345329a6b4de8d30669c654fb33da511d6908e3f295471b10cc7",
+      "instructions": 3882096
+    },
+    {
+      "what": "Cheat: Never answer",
+      "shows": "RewriteTooSlow",
+      "tx": "4c8d111e86d206bdc61996baaed790ba728d7f27b8c973b424b4f0a6f4055fc4",
+      "instructions": 51298712
+    },
+    {
+      "what": "Cheat: Open the envelope at once",
+      "shows": "RevealTooEarly",
+      "tx": "39336935b0e97566c2e598bf35f74ea511dc1e176d73bd609f75870b45dad78c"
+    },
+    {
+      "what": "Cheat: Say it does not count",
+      "shows": "RewriteCrashed",
+      "tx": "9ab6e025f45c256b70b119cd990505f5847cbbb817a3fe3dd3428e664b5b2112",
+      "instructions": 3900360
+    },
+    {
+      "what": "Cheat: Send a giant",
+      "shows": "OriginalOutOfMemory",
+      "tx": "aca419c0d252b9a1ed53c9f2370940fdd96a07765d7b70046a9ba3bcefafd02c",
+      "instructions": 14607734
+    },
+    {
+      "what": "Cheat: Take the money back (the client)",
+      "shows": "PactAlreadyAccepted",
+      "tx": "2e9f19c2b6245798ffeb9785982d9339c9428a9080adff853f2d4684da9116d2"
+    },
+    {
+      "what": "Cheat: Use a claim made for another pact",
+      "shows": "NoSuchCommitment",
+      "tx": "8dab85d322cdda6d2739a83099a05ed97a8896778946ccca2f9775c91c351b1a"
+    },
+    {
+      "what": "Line-up: cJSON and its rewrite number 1 (By hand, thesis author), on 1e",
+      "shows": "DifferentOutput",
+      "tx": "9c018ec05fb415a0983f0658c9a131d74cee2127981fe1b8cdf6159155555889",
+      "instructions": 15209152,
+      "program": "json-manual"
+    },
+    {
+      "what": "Line-up: cJSON and its rewrite number 10 (Kimi K2.7-Code, fifth try), on 01",
+      "shows": "DifferentOutput",
+      "tx": "fd0df5ab156fee28fee05900e32add5979a7c224003c14b6d2ad54e01d846cae",
+      "instructions": 16240447,
+      "program": "json-kimi5"
+    },
+    {
+      "what": "Line-up: cJSON and its rewrite number 2 (Claude Opus 4.6), on 6710828571428571",
+      "shows": "DifferentOutput",
+      "tx": "6a4861b23614b85452825d23b6a4bd5344ac09a618d8bd7894fd6edb5e060079",
+      "instructions": 27559111,
+      "program": "json-claude"
+    },
+    {
+      "what": "Line-up: cJSON and its rewrite number 3 (GPT-5.4), on \"\\u12\\\"\"",
+      "shows": "DifferentOutput",
+      "tx": "05a2778bb8e77299c9f3b53718b3be6ff686c8313ddae3071aeb29e1ab3354c5",
+      "instructions": 12493118,
+      "program": "json-codex"
+    },
+    {
+      "what": "Line-up: cJSON and its rewrite number 4 (Gemini 3 Pro Preview), on 1e400",
+      "shows": "DifferentOutput",
+      "tx": "dc4c28ac365572ee37b6a1ae4ede7baedae418b0ad116e05c76bed8d06c7a7d6",
+      "instructions": 63754876,
+      "program": "json-gemini"
+    },
+    {
+      "what": "Line-up: cJSON and its rewrite number 5 (Qwen3.5-27B), on {\"b\":1,\"a\":2,\"b\":3}",
+      "shows": "DifferentOutput",
+      "tx": "de481be39a52f3ecc5f4bfde6e3c6f301c4e4ab91c97f10dd3038cb0d31e06e1",
+      "instructions": 28783640,
+      "program": "json-qwen"
+    },
+    {
+      "what": "Line-up: cJSON and its rewrite number 6 (Kimi K2.7-Code, first try), on \"中\"",
+      "shows": "DifferentOutput",
+      "tx": "99f83f3104b6f696d9639f1b0097a63ea37e67bc65c69dfd8faac10900be5614",
+      "instructions": 12846184,
+      "program": "json-kimi1"
+    },
+    {
+      "what": "Line-up: cJSON and its rewrite number 7 (Kimi K2.7-Code, second try), on nulé",
+      "shows": "RewriteCrashed",
+      "tx": "7204d946bc6fb463c99171cb11e1ce969707fe11996488f6e1e885cda89dbc94",
+      "instructions": 10962068,
+      "program": "json-kimi2"
+    },
+    {
+      "what": "Line-up: cJSON and its rewrite number 8 (Kimi K2.7-Code, third try), on +1",
+      "shows": "DifferentOutput",
+      "tx": "7b6e26c50d257c5245f91f088a32b9dd5c8c415e244410f73d08e87400bae74a",
+      "instructions": 14420485,
+      "program": "json-kimi3"
+    },
+    {
+      "what": "Line-up: cJSON and its rewrite number 9 (Kimi K2.7-Code, fourth try), on \"é\"",
+      "shows": "DifferentOutput",
+      "tx": "c037c95ec131572005fd32ca17648b0c6b13adbc89ac5ecb6d344aecb109e873",
+      "instructions": 12572155,
+      "program": "json-kimi4"
+    },
+    {
+      "what": "Line-up: jsmn and jsmn-rs, on an ordinary input",
+      "shows": "Same",
+      "tx": "145db243096561b47f1d8f6350d329cf48125efc902ff7c9780363b4455a5f2e",
+      "instructions": 9097377
+    },
+    {
+      "what": "Line-up: nobody separated jsmn and jsmn-rs in time, and the author gets the 100 XLM",
+      "shows": "release",
+      "tx": "789eee45d9fdbb2509d4335b9526273a488d906d8a4bb8ed7bf072dccb4ce3cb",
+      "instructions": 3361878,
+      "program": "tokens-port"
+    },
+    {
+      "what": "Line-up: nobody separated picohttpparser and picohttpparser-rs in time, and the author gets the 100 XLM",
+      "shows": "release",
+      "tx": "f1138feb06e8a9ac4372ae55990f5bb0dc37dbc9577ab8119d8b3db5a4892b03",
+      "instructions": 3362616,
+      "program": "http-port"
+    },
+    {
+      "what": "Line-up: picohttpparser and picohttpparser-rs, on an ordinary input",
+      "shows": "Same",
+      "tx": "915bc87b3852560b1fa2d17685e6b25dfef1800cbe0af4f4183030c525aa3174",
+      "instructions": 8827465
+    },
+    {
+      "what": "The author of the rewrite accepts",
+      "shows": "accept",
+      "tx": "3b678ef3d08336e316496c3d83954acd05a1163792a7bea15178eab53c007226",
+      "instructions": 3371136
+    },
+    {
+      "what": "The client locks 100 XLM on \"giflib and its rewrite draw the same\"",
+      "shows": "propose",
+      "tx": "28b7aae1d008b726d4085cde968cba2b0044bb899271ba613d121f51e2c6dd3c",
+      "instructions": 3638615
+    },
+    {
+      "what": "The dearest slice we could make, replayed by the contract in one transaction",
+      "shows": "TrueSlice",
+      "tx": "98146cb5df5ec1976c2bdcfc5d9b025e1b0ecaef4bcb4fcacb223c44665144d4",
+      "instructions": 366129250,
+      "input": "rectangle-inside.bin"
+    },
+    {
+      "what": "The film: a claim about 1.16 billion steps, with 2,296 fingerprints and 20 XLM put down",
+      "shows": "DifferentOutput",
+      "tx": "0a443c82cc3b7f41e7c857707633ef284b22d36d63e1406582a2a759feb3e5f9",
+      "instructions": 5394169,
+      "input": "film.bin"
+    },
+    {
+      "what": "The film: a liar claims that the corrected rewrite differs too; one slice is replayed, and 20 XLM are lost",
+      "shows": "FalseSlice",
+      "tx": "f65077db812df8adbc7948eb1f0eaf93d2c336699fe5978cc563f6572795a5ae",
+      "instructions": 191634075,
+      "input": "film.bin"
+    },
+    {
+      "what": "The film: nobody could prove the claim false, and the hunter gets 50 XLM",
+      "shows": "long_settle",
+      "tx": "a190082b458ede401dd36a7717b8109f14cfad3e2a805d310d96bdf8e06d8320",
+      "instructions": 4155446,
+      "program": "film-published",
+      "fees": "0.4371114 XLM for the whole claim"
+    },
+    {
+      "what": "The film: somebody doubts a slice, the contract replays it, and it was true",
+      "shows": "TrueSlice",
+      "tx": "208c9d23c6b619b74584dd04580f2a63d5fb9ec9a0387a6987c9b6ba89dce26f",
+      "instructions": 206903141,
+      "input": "film.bin"
+    },
+    {
+      "what": "The hunter opens a trustline and collects the 5 USDC",
+      "shows": "withdraw",
+      "tx": "b3e3d2be13183b25411c34a669125499771ef21ae9ec7e6b6b95e4a083f20620",
+      "instructions": 3177877
+    },
+    {
+      "what": "The hunter wins 5 USDC but has no trustline: the contract keeps them in their name",
+      "shows": "DifferentOutput",
+      "tx": "62d49ab5d60e773decf7fc6105971322447737a6d1c18856829713d3738a8ec0",
+      "instructions": 6155361
+    },
+    {
+      "what": "The memory clause: the hunter gets 50 XLM",
+      "shows": "long_settle",
+      "tx": "720b82df3859a3ca5557918bc2c9a3bbf2b3a0143487652bd720ecdc900483d8",
+      "instructions": 4156693
+    },
+    {
+      "what": "The same rectangle against the corrected rewrite",
+      "shows": "Same",
+      "tx": "4913086f01916f3df7d5434a297d2ef93e8e9cd23b170f69266b6c3c511a7b82",
+      "instructions": 5730766
+    },
+    {
+      "what": "The thief: a true difference has to wait for an earlier claim",
+      "shows": "DifferentOutput",
+      "tx": "4d7d98ca5260d8689b74536ee26d396ec91febf2374450c8bd29f6deca7591d6"
+    },
+    {
+      "what": "The thief: that claim was a lie; the hunter proves it, and gets half of the bond",
+      "shows": "FalseSlice",
+      "tx": "36f8895cb44a431604ca539035cab5d6c5e05a3f0ff730abab380826cef57a94",
+      "input": "poster.gif"
+    },
+    {
+      "what": "The thief: the hunter who told the truth gets 50 XLM, and the other half of the bond",
+      "shows": "settle",
+      "tx": "ee4e66f4ca000e88901d66af8275c1992e38b08c673b382756b158e94f130f03"
+    },
+    {
+      "what": "The watchman: it checks the claim of a liar, and proves it false",
+      "shows": "FalseSlice",
+      "tx": "412bb3a4e04aa251894de0455b0d04359e4df97a67423a23eb00b17561b1c211",
+      "input": "film.bin"
+    },
+    {
+      "what": "The watchman: nobody helps it, and it finds a difference between the two GIF decoders",
+      "shows": "DifferentOutput",
+      "tx": "b0c881ef5e59243b36db2a02839360a34fc081016b25fd5c9e4329300ba0da52"
+    }
+  ]
+}
