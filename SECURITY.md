@@ -87,9 +87,8 @@ lie from a second account and contest the lie themselves, at no cost; and whoeve
 copy the proof of somebody else on its way. Both are closed, and each attack is now a test in
 [`long.rs`](crates/contract/tests/long.rs).
 
-## What this does not say
+## Good to know
 
-- Tests find mistakes. They do not prove that none is left.
 - A long claim that nobody checks is believed. See the [design choices](README.md#design-choices).
 - The compiled programs are what is judged. `node programs/build.mjs` rebuilds them from the sources next to them, byte for
   byte.
